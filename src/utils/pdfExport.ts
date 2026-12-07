@@ -1,0 +1,351 @@
+import { SOCIETIES, type PatsansthaRow, type SocietyDef } from '../types/patsanstha';
+import { formatINR } from './formatters';
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function printHtmlAsPdf(title: string, bodyHtml: string) {
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const win = iframe.contentWindow;
+  const doc = win?.document;
+  if (!doc || !win) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(`<!doctype html>
+<html lang="mr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>${escapeHtml(title)}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      @page {
+        size: A4 portrait;
+        margin: 15mm 14mm;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body {
+        font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
+        color: #111111;
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        line-height: 1.45;
+      }
+      .page-wrap {
+        width: 100%;
+      }
+      .doc-header {
+        text-align: center;
+        border-bottom: 2px solid #111111;
+        padding-bottom: 10px;
+        margin-bottom: 12px;
+      }
+      .doc-header h1 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 800;
+        color: #000000;
+      }
+      .doc-header .subtitle {
+        margin: 4px 0 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #222222;
+      }
+      .meta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #222222;
+        margin-bottom: 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      thead {
+        display: table-header-group;
+      }
+      tfoot {
+        display: table-row-group;
+      }
+      tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      th, td {
+        border: 1px solid #222222;
+        padding: 7px 9px;
+        vertical-align: middle;
+      }
+      th {
+        background: #f2f2f2;
+        color: #000000;
+        font-weight: 700;
+        text-align: left;
+        border-bottom: 2px solid #111111;
+      }
+      th.center, td.center { text-align: center; }
+      th.right, td.right { text-align: right; }
+      tbody tr:nth-child(even) {
+        background: #fafafa;
+      }
+      .amount {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      tfoot td {
+        background: #f2f2f2;
+        color: #000000;
+        font-weight: 800;
+        font-size: 13px;
+        border-top: 2px solid #111111;
+      }
+      .sign-footer {
+        margin-top: 44px;
+        padding-top: 12px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #222222;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      .sign-box {
+        text-align: center;
+        min-width: 170px;
+      }
+      .sign-line {
+        border-top: 1px solid #111111;
+        margin-bottom: 6px;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-wrap">
+      ${bodyHtml}
+    </div>
+  </body>
+</html>`);
+  doc.close();
+
+  let printed = false;
+  const cleanup = () => {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  };
+
+  win.onafterprint = cleanup;
+
+  const triggerPrint = async () => {
+    if (printed) return;
+    printed = true;
+    try {
+      if (doc.fonts?.ready) {
+        await Promise.race([
+          doc.fonts.ready,
+          new Promise((resolve) => window.setTimeout(resolve, 1200)),
+        ]);
+      }
+    } catch {
+      // proceed with system Devanagari font if fonts API is unavailable
+    }
+    win.focus();
+    win.print();
+    window.setTimeout(cleanup, 60000);
+  };
+
+  if (doc.readyState === 'complete') {
+    window.setTimeout(() => void triggerPrint(), 150);
+  } else {
+    iframe.onload = () => window.setTimeout(() => void triggerPrint(), 150);
+  }
+}
+
+/**
+ * Generates a neat, black-and-white PDF containing the total amount for all 9 societies.
+ */
+export function exportAllSocietiesTotalsPdf(
+  rows: PatsansthaRow[],
+  _sheetTitle = 'शाहूवाडी पतसंस्था कपात'
+) {
+  const mainTitle = 'शाहूवाडी पतसंस्था कपात';
+  const teacherRows = rows.filter((r) => r.kind === 'teacher');
+  const societyTotals = SOCIETIES.map((soc, idx) => {
+    const members = teacherRows.filter((r) => (r.deductions[soc.index] ?? 0) > 0);
+    const total = members.reduce(
+      (acc, r) => acc + (r.deductions[soc.index] ?? 0),
+      0
+    );
+    return {
+      serial: idx + 1,
+      name: soc.name,
+      memberCount: members.length,
+      total,
+    };
+  });
+
+  const grandTotal = societyTotals.reduce((acc, s) => acc + s.total, 0);
+  const dateStr = new Date().toLocaleDateString('mr-IN');
+
+  const rowsHtml = societyTotals
+    .map(
+      (s) => `
+      <tr>
+        <td class="center">${s.serial}</td>
+        <td>${escapeHtml(s.name)}</td>
+        <td class="center amount">${s.memberCount}</td>
+        <td class="right amount">${escapeHtml(formatINR(s.total))}</td>
+      </tr>`
+    )
+    .join('');
+
+  const bodyHtml = `
+    <div class="doc-header">
+      <h1>${escapeHtml(mainTitle)}</h1>
+      <p class="subtitle">सर्व ९ पतसंस्था — एकूण रक्कम अहवाल</p>
+    </div>
+    <div class="meta-bar">
+      <span>अहवाल प्रकार: एकत्रित सारांश</span>
+      <span>दिनांक: <strong>${escapeHtml(dateStr)}</strong></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center" style="width: 56px;">अ नं</th>
+          <th>पतसंस्थेचे नाव</th>
+          <th class="center" style="width: 110px;">सभासद संख्या</th>
+          <th class="right" style="width: 170px;">एकूण रक्कम (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3">एकूण रक्कम (GRAND TOTAL)</td>
+          <td class="right amount">${escapeHtml(formatINR(grandTotal))}</td>
+        </tr>
+      </tfoot>
+    </table>
+    <div class="sign-footer">
+      <span>तयार दिनांक: ${escapeHtml(dateStr)}</span>
+      <div class="sign-box">
+        <div class="sign-line"></div>
+        <span>स्वाक्षरी / शिक्का</span>
+      </div>
+    </div>
+  `;
+
+  printHtmlAsPdf(`${mainTitle} - ९ पतसंस्था एकूण रक्कम`, bodyHtml);
+}
+
+/**
+ * Generates a neat, black-and-white PDF for a single credit society,
+ * listing every teacher's name, school/kendra, amount, and the grand total.
+ */
+export function exportSingleSocietyTotalPdf(
+  society: SocietyDef,
+  rows: PatsansthaRow[],
+  _sheetTitle = 'शाहूवाडी पतसंस्था कपात'
+) {
+  const mainTitle = 'शाहूवाडी पतसंस्था कपात';
+  const teacherRows = rows.filter(
+    (r) => r.kind === 'teacher' && (r.deductions[society.index] ?? 0) > 0
+  );
+  const totalAmount = teacherRows.reduce(
+    (acc, r) => acc + (r.deductions[society.index] ?? 0),
+    0
+  );
+  const dateStr = new Date().toLocaleDateString('mr-IN');
+
+  const rowsHtml =
+    teacherRows.length === 0
+      ? `<tr>
+          <td colspan="5" class="center" style="padding: 18px; color: #555555;">
+            या पतसंस्थेसाठी अद्याप कोणत्याही शिक्षकाची कपात रक्कम नोंदवलेली नाही.
+          </td>
+        </tr>`
+      : teacherRows
+          .map(
+            (r, idx) => `
+        <tr>
+          <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
+          <td>${escapeHtml(r.kendra || '—')}</td>
+          <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
+          <td style="font-weight: 600;">${escapeHtml(r.teacherName || '—')}</td>
+          <td class="right amount">${escapeHtml(
+            formatINR(r.deductions[society.index] ?? 0)
+          )}</td>
+        </tr>`
+          )
+          .join('');
+
+  const bodyHtml = `
+    <div class="doc-header">
+      <h1>${escapeHtml(mainTitle)}</h1>
+      <p class="subtitle">${escapeHtml(society.name)} — कपात तपशील अहवाल</p>
+    </div>
+    <div class="meta-bar">
+      <span>एकूण सभासद शिक्षक: <strong>${teacherRows.length}</strong></span>
+      <span>दिनांक: <strong>${escapeHtml(dateStr)}</strong></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center" style="width: 52px;">अ नं</th>
+          <th style="width: 115px;">केंद्र</th>
+          <th>शाळेचे नाव</th>
+          <th>शिक्षकाचे नाव</th>
+          <th class="right" style="width: 130px;">कपात रक्कम (₹)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4">एकूण कपात रक्कम (GRAND TOTAL)</td>
+          <td class="right amount">${escapeHtml(formatINR(totalAmount))}</td>
+        </tr>
+      </tfoot>
+    </table>
+    <div class="sign-footer">
+      <span>तयार दिनांक: ${escapeHtml(dateStr)}</span>
+      <div class="sign-box">
+        <div class="sign-line"></div>
+        <span>स्वाक्षरी / शिक्का</span>
+      </div>
+    </div>
+  `;
+
+  printHtmlAsPdf(`${mainTitle} - ${society.name}`, bodyHtml);
+}

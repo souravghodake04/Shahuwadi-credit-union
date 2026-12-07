@@ -1,0 +1,204 @@
+import { ArrowRight, MapPin, CheckCircle2, AlertTriangle } from 'lucide-react';
+import type { PatsansthaRow } from '../types/patsanstha';
+import { SOCIETIES } from '../types/patsanstha';
+import { sumDeductions } from '../utils/csvParser';
+import { formatINR, formatNumberIN } from '../utils/formatters';
+
+interface KendraSummaryViewProps {
+  rows: PatsansthaRow[];
+  onSelectKendra: (kendra: string) => void;
+}
+
+interface KendraStat {
+  kendra: string;
+  teacherCount: number;
+  schoolCount: number;
+  matchedCount: number;
+  expectedTotal: number;
+  enteredTotal: number;
+  societyTotals: number[];
+}
+
+export function KendraSummaryView({ rows, onSelectKendra }: KendraSummaryViewProps) {
+  const map = new Map<string, { schools: Set<string>; stat: KendraStat }>();
+
+  for (const row of rows) {
+    if (row.kind !== 'teacher') continue;
+    let entry = map.get(row.kendra);
+    if (!entry) {
+      entry = {
+        schools: new Set(),
+        stat: {
+          kendra: row.kendra,
+          teacherCount: 0,
+          schoolCount: 0,
+          matchedCount: 0,
+          expectedTotal: 0,
+          enteredTotal: 0,
+          societyTotals: new Array(SOCIETIES.length).fill(0),
+        },
+      };
+      map.set(row.kendra, entry);
+    }
+
+    entry.schools.add(row.schoolOrKendra);
+    entry.stat.teacherCount++;
+    const rowSum = sumDeductions(row.deductions, row.customDeductions);
+    if (rowSum === row.expectedTotal) entry.stat.matchedCount++;
+    entry.stat.expectedTotal += row.expectedTotal;
+    entry.stat.enteredTotal += rowSum;
+    row.deductions.forEach((v, idx) => {
+      entry!.stat.societyTotals[idx] += v;
+    });
+  }
+
+  const kendraStats: KendraStat[] = Array.from(map.values()).map((e) => ({
+    ...e.stat,
+    schoolCount: e.schools.size,
+  }));
+
+  return (
+    <div className="animate-fade-slide-up space-y-6">
+      {/* Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {kendraStats.map((k) => {
+          const pct = k.expectedTotal > 0 ? Math.min(100, (k.enteredTotal / k.expectedTotal) * 100) : 0;
+          const isFullyMatched = k.enteredTotal === k.expectedTotal && k.matchedCount === k.teacherCount;
+          const diff = k.expectedTotal - k.enteredTotal;
+
+          return (
+            <div
+              key={k.kendra}
+              onClick={() => onSelectKendra(k.kendra)}
+              className="group bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:shadow-xl hover:-translate-y-0.5 hover:border-indigo-300 transition-all duration-200 cursor-pointer flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 group-hover:from-indigo-600 group-hover:to-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-indigo-500/20 transition-all">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-sm tracking-wide">
+                        {k.kendra}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {k.schoolCount} शाळा • {k.teacherCount} शिक्षक
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      isFullyMatched
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {isFullyMatched ? (
+                      <>
+                        <CheckCircle2 className="w-3 h-3" /> पूर्ण
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="w-3 h-3" /> {k.matchedCount}/{k.teacherCount} जुळले
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                  <div>
+                    <p className="text-[11px] text-slate-500 font-medium">अपेक्षित कपात</p>
+                    <p className="text-base font-extrabold text-slate-900 tabular-nums">
+                      {formatINR(k.expectedTotal)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-slate-500 font-medium">नोंदवलेली कपात</p>
+                    <p className="text-base font-extrabold text-emerald-700 tabular-nums">
+                      {formatINR(k.enteredTotal)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="text-slate-500 font-medium">पूर्तता: {pct.toFixed(1)}%</span>
+                  <span className="font-semibold text-rose-600 tabular-nums">
+                    {diff === 0 ? '₹0 बाकी' : `बाकी: ${formatINR(Math.abs(diff))}`}
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-full transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="mt-3 flex items-center justify-end text-xs font-semibold text-indigo-600 group-hover:text-indigo-700">
+                  <span>शीटमध्ये पहा</span>
+                  <ArrowRight className="w-3.5 h-3.5 ml-1 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Detailed Kendra Matrix Table */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+          <h3 className="font-bold text-slate-900 text-sm">
+            केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)
+          </h3>
+        </div>
+        <div className="tally-scroll overflow-x-auto">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-900 text-white">
+                <th className="px-3 py-3 text-left font-bold border-r border-slate-700">केंद्र</th>
+                <th className="px-3 py-3 text-center font-bold border-r border-slate-700">शिक्षक</th>
+                {SOCIETIES.map((s) => (
+                  <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px]">
+                    {s.shortName}
+                  </th>
+                ))}
+                <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950">
+                  एकूण
+                </th>
+                <th className="px-3 py-3 text-right font-bold bg-amber-950/80">अपेक्षित कपात</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {kendraStats.map((k) => (
+                <tr
+                  key={k.kendra}
+                  onClick={() => onSelectKendra(k.kendra)}
+                  className="hover:bg-indigo-50/50 cursor-pointer transition-colors"
+                >
+                  <td className="px-3 py-2.5 font-bold text-indigo-700 border-r border-slate-200 whitespace-nowrap">
+                    {k.kendra}
+                  </td>
+                  <td className="px-3 py-2.5 text-center border-r border-slate-200 tabular-nums">
+                    {k.teacherCount}
+                  </td>
+                  {k.societyTotals.map((v, i) => (
+                    <td key={i} className="px-2.5 py-2.5 text-right tabular-nums border-r border-slate-200">
+                      {formatNumberIN(v)}
+                    </td>
+                  ))}
+                  <td className="px-3 py-2.5 text-right font-bold text-emerald-700 border-r border-slate-200 tabular-nums">
+                    {formatNumberIN(k.enteredTotal)}
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-bold text-slate-900 tabular-nums">
+                    {formatNumberIN(k.expectedTotal)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
