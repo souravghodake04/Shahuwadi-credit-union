@@ -704,6 +704,17 @@ export function App() {
     );
   };
 
+  const handleSetUserCanEditAll = (userId: string, canEditAll: boolean) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, canEditAll } : u))
+    );
+    showToast(
+      canEditAll
+        ? 'युजरला पूर्ण बदल अधिकार (True) दिले!'
+        : 'युजरला फक्त रक्कम बदलण्याचा अधिकार (False) ठेवला!'
+    );
+  };
+
   const handleChangeUserRole = (userId: string, role: UserRole) => {
     setUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, role } : u))
@@ -739,6 +750,11 @@ export function App() {
       />
     );
   }
+
+  const activeUserRecord = users.find((u) => u.id === session.userId);
+  const effectiveRole = activeUserRecord?.role ?? session.role;
+  const canFullEdit =
+    effectiveRole === 'admin' || Boolean(activeUserRecord?.canEditAll);
 
   const activeMonthName =
     MONTHS.find((m) => m.id === activeMonth)?.nameMr ?? 'जून';
@@ -809,14 +825,16 @@ export function App() {
                 onChange={handleFileUpload}
                 className="hidden"
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-cyan-600/20 border border-cyan-400/30 transition-all cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Excel / CSV अपलोड
-              </button>
+              {canFullEdit && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-cyan-600/20 border border-cyan-400/30 transition-all cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Excel / CSV अपलोड
+                </button>
+              )}
 
               <button
                 type="button"
@@ -830,16 +848,18 @@ export function App() {
                 Excel डाउनलोड (.xlsx)
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsAddingNew(true)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                नवीन शिक्षक
-              </button>
+              {canFullEdit && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingNew(true)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  नवीन शिक्षक
+                </button>
+              )}
 
-              {(dataState.isModified || dataState.rows.length > 0) && (
+              {canFullEdit && (dataState.isModified || dataState.rows.length > 0) && (
                 <button
                   type="button"
                   onClick={handleResetToDefault}
@@ -1164,22 +1184,30 @@ export function App() {
               </span>
             </div>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsAddingNew(true)}
-                className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                नवीन शिक्षक जोडा
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-6 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
-              >
-                <Upload className="w-4 h-4 text-blue-600" />
-                Excel / CSV अपलोड करा
-              </button>
+              {canFullEdit ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingNew(true)}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    नवीन शिक्षक जोडा
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-6 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4 text-blue-600" />
+                    Excel / CSV अपलोड करा
+                  </button>
+                </>
+              ) : (
+                <p className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+                  या महिन्यात नवीन शीट किंवा शिक्षक जोडण्यासाठी अ‍ॅडमिनची परवानगी आवश्यक आहे.
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -1202,6 +1230,7 @@ export function App() {
             onDeleteRow={handleDeleteTeacher}
             onAddKendra={handleAddKendra}
             onAddRowInKendra={handleAddBlankTeacherInKendra}
+            canFullEdit={canFullEdit}
           />
         )}
 
@@ -1245,6 +1274,7 @@ export function App() {
           <OtherDeductionsTable
             rows={dataState.otherDeductions ?? []}
             expectedColumnTitle={activeExpectedTitle}
+            canFullEdit={canFullEdit}
             onAddRow={(data) => {
               setDataState((prev) => {
                 const current = prev.otherDeductions ?? [];
@@ -1294,6 +1324,7 @@ export function App() {
           row={editingRow}
           kendras={stats.kendras}
           monthLabel={activeMonthYearLabel}
+          canFullEdit={canFullEdit}
           onClose={() => setEditingRow(null)}
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
@@ -1323,6 +1354,7 @@ export function App() {
           onClose={() => setIsUserAccessOpen(false)}
           onAddUser={handleAddUser}
           onSetActive={handleSetUserActive}
+          onSetCanEditAll={handleSetUserCanEditAll}
           onChangeRole={handleChangeUserRole}
           onUpdatePassword={handleUpdateUserPassword}
           onDeleteUser={handleDeleteUser}

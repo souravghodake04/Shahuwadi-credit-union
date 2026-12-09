@@ -34,6 +34,7 @@ interface OtherDeductionsTableProps {
   onUpdateRow: (rowId: string, updater: (row: OtherDeductionRow) => OtherDeductionRow) => void;
   onDeleteRow: (rowId: string) => void;
   onNotify?: (text: string) => void;
+  canFullEdit?: boolean;
 }
 
 export function OtherDeductionsTable({
@@ -43,6 +44,7 @@ export function OtherDeductionsTable({
   onUpdateRow,
   onDeleteRow,
   onNotify,
+  canFullEdit = true,
 }: OtherDeductionsTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingModalOpen, setIsAddingModalOpen] = useState(false);
@@ -174,14 +176,16 @@ export function OtherDeductionsTable({
                 CSV डाउनलोड
               </button>
 
-              <button
-                type="button"
-                onClick={() => setIsAddingModalOpen(true)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition-all cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                नवीन नोंद जोडा
-              </button>
+              {canFullEdit && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition-all cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  नवीन नोंद जोडा
+                </button>
+              )}
             </div>
           </div>
 
@@ -307,6 +311,7 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
+                            disabled={!canFullEdit}
                             value={row.serialNo}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -315,7 +320,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="१"
-                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-medium text-slate-700"
+                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-medium text-slate-700 disabled:hover:border-transparent"
                           />
                         </td>
 
@@ -323,6 +328,7 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
+                            disabled={!canFullEdit}
                             value={row.schoolName}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -331,7 +337,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शाळेचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none text-slate-800"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none text-slate-800 disabled:hover:border-transparent"
                           />
                         </td>
 
@@ -339,6 +345,7 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
+                            disabled={!canFullEdit}
                             value={row.teacherName}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -347,7 +354,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शिक्षकाचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none font-semibold text-slate-900"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none font-semibold text-slate-900 disabled:hover:border-transparent"
                           />
                         </td>
 
@@ -415,11 +422,12 @@ export function OtherDeductionsTable({
                           )}
                         </td>
 
-                        {/* संस्था कपात जून 2025 खालील प्रमाणे आहे */}
+                        {/* अपेक्षित कपात */}
                         <td className="p-1.5 border-r border-slate-200 bg-amber-50/35">
                           <input
                             type="number"
                             min={0}
+                            disabled={!canFullEdit}
                             value={row.expectedTotal === 0 ? '' : row.expectedTotal}
                             placeholder="0"
                             onChange={(e) => {
@@ -432,7 +440,7 @@ export function OtherDeductionsTable({
                                 expectedTotal: nextExpected,
                               }));
                             }}
-                            className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-bold text-slate-900"
+                            className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-bold text-slate-900 disabled:hover:border-transparent"
                           />
                         </td>
 
@@ -447,14 +455,16 @@ export function OtherDeductionsTable({
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteRow(row.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="ही नोंद हटवा"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {canFullEdit && (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteRow(row.id)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="ही नोंद हटवा"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -519,6 +529,7 @@ export function OtherDeductionsTable({
         <OtherDeductionModal
           row={editingRow}
           expectedColumnTitle={expectedColumnTitle}
+          canFullEdit={canFullEdit}
           onClose={() => setEditingRow(null)}
           onSave={(data) => {
             onUpdateRow(editingRow.id, (r) => ({

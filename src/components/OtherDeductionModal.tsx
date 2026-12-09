@@ -36,6 +36,7 @@ interface OtherDeductionModalProps {
     expectedTotal: number;
   }) => void;
   onDelete?: (rowId: string) => void;
+  canFullEdit?: boolean;
 }
 
 export function OtherDeductionModal({
@@ -46,6 +47,7 @@ export function OtherDeductionModal({
   onClose,
   onSave,
   onDelete,
+  canFullEdit = true,
 }: OtherDeductionModalProps) {
   const [serialNo, setSerialNo] = useState(row?.serialNo ?? defaultSerialNo);
   const [schoolName, setSchoolName] = useState(row?.schoolName ?? '');
@@ -128,10 +130,11 @@ export function OtherDeductionModal({
               </label>
               <input
                 type="text"
+                disabled={!canFullEdit}
                 value={serialNo}
                 onChange={(e) => setSerialNo(e.target.value)}
                 placeholder="1"
-                className="w-full px-3 py-2 text-sm font-semibold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums"
+                className="w-full px-3 py-2 text-sm font-semibold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums disabled:bg-slate-100 disabled:text-slate-600"
               />
             </div>
             <div className="sm:col-span-5">
@@ -142,10 +145,11 @@ export function OtherDeductionModal({
               <input
                 type="text"
                 required
+                disabled={!canFullEdit}
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
                 placeholder="शाळेचे नाव भरा"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-600"
               />
             </div>
             <div className="sm:col-span-5">
@@ -156,10 +160,11 @@ export function OtherDeductionModal({
               <input
                 type="text"
                 required
+                disabled={!canFullEdit}
                 value={teacherName}
                 onChange={(e) => setTeacherName(e.target.value)}
                 placeholder="शिक्षकाचे पूर्ण नाव"
-                className="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-600"
               />
             </div>
           </div>
@@ -177,21 +182,27 @@ export function OtherDeductionModal({
                 <p className="text-[11px] font-semibold text-slate-500">
                   {expectedColumnTitle}
                 </p>
-                <input
-                  type="number"
-                  min={0}
-                  value={expectedTotal === 0 ? '' : expectedTotal}
-                  onWheel={(e) => e.currentTarget.blur()}
-                  onChange={(e) =>
-                    setExpectedTotal(
-                      e.target.value === ''
-                        ? 0
-                        : Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
-                  placeholder="0"
-                  className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+                {canFullEdit ? (
+                  <input
+                    type="number"
+                    min={0}
+                    value={expectedTotal === 0 ? '' : expectedTotal}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onChange={(e) =>
+                      setExpectedTotal(
+                        e.target.value === ''
+                          ? 0
+                          : Math.max(0, Number(e.target.value) || 0)
+                      )
+                    }
+                    placeholder="0"
+                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                ) : (
+                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
+                    {formatINR(expectedTotal)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-slate-500">
@@ -318,7 +329,7 @@ export function OtherDeductionModal({
 
           {/* Footer Actions */}
           <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
-            {!isNew && row && onDelete ? (
+            {!isNew && row && onDelete && canFullEdit ? (
               <button
                 type="button"
                 onClick={() => {

@@ -8,6 +8,7 @@ export interface AppUser {
   displayName: string;
   role: UserRole;
   active: boolean;
+  canEditAll?: boolean;
   createdAt: string;
 }
 
@@ -17,6 +18,7 @@ export interface AuthSession {
   email?: string;
   displayName: string;
   role: UserRole;
+  canEditAll?: boolean;
 }
 
 export const AUTH_USERS_STORAGE_KEY = 'patsanstha_auth_users_v1';

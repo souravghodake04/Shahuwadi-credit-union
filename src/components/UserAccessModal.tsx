@@ -22,6 +22,7 @@ interface UserAccessModalProps {
   onClose: () => void;
   onAddUser: (user: Omit<AppUser, 'id' | 'createdAt'>) => void;
   onSetActive: (userId: string, active: boolean) => void;
+  onSetCanEditAll: (userId: string, canEditAll: boolean) => void;
   onChangeRole: (userId: string, role: UserRole) => void;
   onUpdatePassword: (userId: string, newPassword: string) => void;
   onDeleteUser: (userId: string) => void;
@@ -34,6 +35,7 @@ export function UserAccessModal({
   onClose,
   onAddUser,
   onSetActive,
+  onSetCanEditAll,
   onChangeRole,
   onUpdatePassword,
   onDeleteUser,
@@ -321,6 +323,9 @@ export function UserAccessModal({
                     <th className="px-3 py-3 text-center font-bold border-r border-slate-700">
                       प्रवेश (Access Control)
                     </th>
+                    <th className="px-3 py-3 text-center font-bold border-r border-slate-700">
+                      पूर्ण बदल (Full Edit)
+                    </th>
                     <th className="px-3 py-3 text-left font-bold border-r border-slate-700">
                       पासवर्ड
                     </th>
@@ -330,7 +335,7 @@ export function UserAccessModal({
                 <tbody className="divide-y divide-slate-200">
                   {filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                      <td colSpan={7} className="py-8 text-center text-slate-500">
                         कोणताही युजर सापडला नाही.
                       </td>
                     </tr>
@@ -412,6 +417,41 @@ export function UserAccessModal({
                                   title="युजर बंद करा (False)"
                                 >
                                   <Ban className="w-3 h-3" />
+                                  False
+                                </button>
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="px-3 py-2.5 text-center border-r border-slate-200">
+                            {u.role === 'admin' ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800">
+                                सर्व अधिकार
+                              </span>
+                            ) : (
+                              <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+                                <button
+                                  type="button"
+                                  onClick={() => !u.canEditAll && onSetCanEditAll(u.id, true)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                    u.canEditAll
+                                      ? 'bg-blue-600 text-white shadow-2xs'
+                                      : 'text-slate-500 hover:bg-blue-50 hover:text-blue-700'
+                                  }`}
+                                  title="पूर्ण बदल परवानगी द्या (True)"
+                                >
+                                  True
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => u.canEditAll && onSetCanEditAll(u.id, false)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                                    !u.canEditAll
+                                      ? 'bg-slate-700 text-white shadow-2xs'
+                                      : 'text-slate-500 hover:bg-slate-200 hover:text-slate-800'
+                                  }`}
+                                  title="फक्त रक्कम बदलता येईल (False)"
+                                >
                                   False
                                 </button>
                               </div>

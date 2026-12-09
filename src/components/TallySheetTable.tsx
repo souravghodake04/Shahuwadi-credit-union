@@ -27,6 +27,7 @@ interface TallySheetTableProps {
   onDeleteRow: (row: PatsansthaRow) => void;
   onAddKendra?: (name: string) => void;
   onAddRowInKendra?: (kendraName: string) => void;
+  canFullEdit?: boolean;
 }
 
 interface ComputedBreakTotals {
@@ -53,6 +54,7 @@ export function TallySheetTable({
   onDeleteRow,
   onAddKendra,
   onAddRowInKendra,
+  canFullEdit = true,
 }: TallySheetTableProps) {
   const [compactHeaders, setCompactHeaders] = useState(false);
   const [isAddingKendra, setIsAddingKendra] = useState(false);
@@ -280,7 +282,7 @@ export function TallySheetTable({
                       {k}
                     </option>
                   ))}
-                  {onAddKendra && (
+                  {canFullEdit && onAddKendra && (
                     <option value="__ADD_KENDRA__">+ नवीन केंद्र जोडा (Add Kendra)</option>
                   )}
                 </select>
@@ -416,7 +418,7 @@ export function TallySheetTable({
                       <td colSpan={13} className="px-3 py-2 text-xs text-indigo-700 font-medium">
                         <div className="flex items-center justify-between gap-2">
                           <span>{row.schoolOrKendra} केंद्रातील शाळा व शिक्षकांची यादी</span>
-                          {onAddRowInKendra && (
+                          {canFullEdit && onAddRowInKendra && (
                             <button
                               type="button"
                               onClick={() => onAddRowInKendra(row.kendra || row.schoolOrKendra)}
@@ -530,42 +532,61 @@ export function TallySheetTable({
                     }`}
                   >
                     <td className={`sticky left-0 z-10 ${teacherStickyBg} transition-colors p-1 text-center font-medium text-slate-600 border-r border-slate-200 tabular-nums`}>
-                      <input
-                        type="text"
-                        value={row.serialNo}
-                        onChange={(e) =>
-                          onUpdateRowFields?.(row.id, { serialNo: e.target.value })
-                        }
-                        placeholder="अ नं"
-                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs tabular-nums"
-                      />
+                      {canFullEdit ? (
+                        <input
+                          type="text"
+                          value={row.serialNo}
+                          onChange={(e) =>
+                            onUpdateRowFields?.(row.id, { serialNo: e.target.value })
+                          }
+                          placeholder="अ नं"
+                          className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs tabular-nums"
+                        />
+                      ) : (
+                        <span className="px-2 py-1 block">{row.serialNo || '—'}</span>
+                      )}
                     </td>
                     <td
                       className={`sticky left-[60px] z-10 ${teacherStickyBg} transition-colors p-1 text-slate-700 border-r border-slate-200 max-w-[230px]`}
                       title={row.schoolOrKendra}
                     >
-                      <input
-                        type="text"
-                        value={row.schoolOrKendra}
-                        onChange={(e) =>
-                          onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
-                        }
-                        placeholder="शाळेचे नाव भरा..."
-                        className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs text-slate-800"
-                      />
+                      {canFullEdit ? (
+                        <input
+                          type="text"
+                          value={row.schoolOrKendra}
+                          onChange={(e) =>
+                            onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
+                          }
+                          placeholder="शाळेचे नाव भरा..."
+                          className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs text-slate-800"
+                        />
+                      ) : (
+                        <span className="px-2 py-1 block truncate">{row.schoolOrKendra || '—'}</span>
+                      )}
                     </td>
                     <td
                       className={`sticky left-[290px] z-10 ${teacherStickyBg} transition-colors p-1 font-semibold text-slate-900 border-r-2 border-slate-200 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
                     >
-                      <input
-                        type="text"
-                        value={row.teacherName}
-                        onChange={(e) =>
-                          onUpdateRowFields?.(row.id, { teacherName: e.target.value })
-                        }
-                        placeholder="शिक्षकाचे नाव भरा..."
-                        className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-900"
-                      />
+                      {canFullEdit ? (
+                        <input
+                          type="text"
+                          value={row.teacherName}
+                          onChange={(e) =>
+                            onUpdateRowFields?.(row.id, { teacherName: e.target.value })
+                          }
+                          placeholder="शिक्षकाचे नाव भरा..."
+                          className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-900"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onEditRowModal(row)}
+                          className="text-left px-2 py-1 hover:text-indigo-700 hover:underline cursor-pointer truncate max-w-[205px] block"
+                          title="कपात रक्कम संपादित करा"
+                        >
+                          {row.teacherName || '—'}
+                        </button>
+                      )}
                     </td>
 
                     {row.deductions.map((val, socIdx) => (
@@ -616,10 +637,12 @@ export function TallySheetTable({
                       title={
                         !row.id.startsWith('row-custom-')
                           ? 'Excel मधून आलेली रक्कम लॉक आहे (बदलता येत नाही)'
-                          : undefined
+                          : !canFullEdit
+                            ? 'फक्त रक्कम बदलता येईल (अ‍ॅडमिन परवानगीशिवाय अपेक्षित रक्कम बदलता येत नाही)'
+                            : undefined
                       }
                     >
-                      {!row.id.startsWith('row-custom-') ? (
+                      {!row.id.startsWith('row-custom-') || !canFullEdit ? (
                         <span className="select-none">{formatNumberIN(row.expectedTotal)}</span>
                       ) : (
                         <input
@@ -661,14 +684,16 @@ export function TallySheetTable({
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onDeleteRow(row)}
-                          title="नोंद Delete करा"
-                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canFullEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteRow(row)}
+                            title="नोंद Delete करा"
+                            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

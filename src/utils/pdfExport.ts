@@ -132,6 +132,98 @@ function buildPdfHtml(title: string, bodyHtml: string): string {
 </html>`;
 }
 
+function showPdfPreviewModal(defaultName: string, pdfBlob: Blob) {
+  const blobUrl = URL.createObjectURL(pdfBlob);
+
+  document.getElementById('pdf-preview-modal-root')?.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'pdf-preview-modal-root';
+  overlay.style.cssText =
+    'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Noto Sans Devanagari",system-ui,sans-serif;';
+
+  const dialog = document.createElement('div');
+  dialog.style.cssText =
+    'background:#ffffff;border-radius:20px;width:100%;max-width:940px;height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,0.45);border:1px solid #e2e8f0;';
+
+  const header = document.createElement('div');
+  header.style.cssText =
+    'padding:14px 20px;background:linear-gradient(90deg,#020617,#0f172a,#172554);color:#ffffff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.style.cssText = 'min-width:0;';
+  titleWrap.innerHTML = `
+    <div style="font-size:11px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.04em;">PDF प्रिव्ह्यू (Preview)</div>
+    <div style="font-size:16px;font-weight:800;color:#ffffff;margin-top:2px;">${escapeHtml(defaultName)}.pdf</div>
+  `;
+
+  const actionsWrap = document.createElement('div');
+  actionsWrap.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.value = defaultName;
+  nameInput.title = 'PDF फाइलचे नाव';
+  nameInput.style.cssText =
+    'padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.12);color:#ffffff;font-size:12px;font-weight:700;outline:none;min-width:210px;';
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.textContent = 'PDF सेव्ह / डाउनलोड करा';
+  saveBtn.style.cssText =
+    'padding:8px 16px;border-radius:10px;border:0;background:#059669;color:#ffffff;font-size:12px;font-weight:800;cursor:pointer;';
+  saveBtn.onmouseenter = () => {
+    saveBtn.style.background = '#10b981';
+  };
+  saveBtn.onmouseleave = () => {
+    saveBtn.style.background = '#059669';
+  };
+  saveBtn.onclick = () => {
+    const chosenName = sanitizePdfFilename(nameInput.value || defaultName);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `${chosenName}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = 'बंद करा ✕';
+  closeBtn.style.cssText =
+    'padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;';
+  const closeModal = () => {
+    URL.revokeObjectURL(blobUrl);
+    overlay.remove();
+    document.removeEventListener('keydown', onKeyDown);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') closeModal();
+  };
+  document.addEventListener('keydown', onKeyDown);
+  closeBtn.onclick = closeModal;
+  overlay.onclick = (e) => {
+    if (e.target === overlay) closeModal();
+  };
+
+  actionsWrap.appendChild(nameInput);
+  actionsWrap.appendChild(saveBtn);
+  actionsWrap.appendChild(closeBtn);
+  header.appendChild(titleWrap);
+  header.appendChild(actionsWrap);
+
+  const viewer = document.createElement('iframe');
+  viewer.src = blobUrl;
+  viewer.title = defaultName;
+  viewer.style.cssText = 'flex:1;width:100%;border:0;background:#e2e8f0;';
+
+  dialog.appendChild(header);
+  dialog.appendChild(viewer);
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+}
+
 async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void> {
   const safeName = sanitizePdfFilename(title);
   const iframe = document.createElement('iframe');
@@ -224,7 +316,8 @@ async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void>
       heightLeft -= usableHeight;
     }
 
-    pdf.save(`${safeName}.pdf`);
+    const pdfBlob = pdf.output('blob');
+    showPdfPreviewModal(safeName, pdfBlob);
   } finally {
     cleanup();
   }

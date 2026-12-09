@@ -28,6 +28,7 @@ interface TeacherEditModalProps {
     expectedTotal: number;
   }) => void;
   onDelete?: (row: PatsansthaRow) => void;
+  canFullEdit?: boolean;
 }
 
 export function TeacherEditModal({
@@ -39,6 +40,7 @@ export function TeacherEditModal({
   onSaveExisting,
   onAddNew,
   onDelete,
+  canFullEdit = true,
 }: TeacherEditModalProps) {
   const [serialNo, setSerialNo] = useState(row?.serialNo ?? '');
   const [schoolName, setSchoolName] = useState(row?.schoolOrKendra ?? '');
@@ -184,10 +186,10 @@ export function TeacherEditModal({
                 <p className="text-[11px] font-semibold text-slate-500">
                   अपेक्षित कपात ({monthLabel})
                 </p>
-                {!isNew && row && !row.id.startsWith('row-custom-') ? (
+                {(!isNew && row && !row.id.startsWith('row-custom-')) || !canFullEdit ? (
                   <p
                     className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums select-none"
-                    title="Excel मधून आलेली रक्कम लॉक आहे (बदलता येत नाही)"
+                    title="ही रक्कम लॉक आहे (फक्त अ‍ॅडमिन बदलू शकतो)"
                   >
                     {formatINR(expectedTotal)}
                   </p>
@@ -319,7 +321,7 @@ export function TeacherEditModal({
           {/* Footer Buttons */}
           <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
             <div>
-              {!isNew && row && onDelete && (
+              {!isNew && row && onDelete && canFullEdit && (
                 <button
                   type="button"
                   onClick={() => {
