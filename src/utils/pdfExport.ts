@@ -1,5 +1,7 @@
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { SOCIETIES, type PatsansthaRow, type SocietyDef } from '../types/patsanstha';
-import { formatINR } from './formatters';
+import { formatINR, formatMarathiAmountInWords } from './formatters';
 
 function escapeHtml(text: string): string {
   return text
@@ -9,25 +11,12 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function printHtmlAsPdf(title: string, bodyHtml: string) {
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  document.body.appendChild(iframe);
+function sanitizePdfFilename(name: string): string {
+  return name.replace(/[\\/:*?"<>|]/g, '-').trim() || 'report';
+}
 
-  const win = iframe.contentWindow;
-  const doc = win?.document;
-  if (!doc || !win) {
-    document.body.removeChild(iframe);
-    return;
-  }
-
-  doc.open();
-  doc.write(`<!doctype html>
+function buildPdfHtml(title: string, bodyHtml: string): string {
+  return `<!doctype html>
 <html lang="mr">
   <head>
     <meta charset="UTF-8" />
@@ -36,26 +25,23 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
-      @page {
-        size: A4 portrait;
-        margin: 15mm 14mm;
-      }
       * {
         box-sizing: border-box;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
       }
-      body {
-        font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
-        color: #111111;
+      html, body {
         margin: 0;
         padding: 0;
+        width: 760px;
         background: #ffffff;
+        color: #111111;
+        font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
         line-height: 1.5;
         font-size: 14px;
       }
       .page-wrap {
         width: 100%;
+        padding: 8px 4px;
+        background: #ffffff;
       }
       .doc-header {
         text-align: center;
@@ -75,16 +61,6 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         font-weight: 700;
         color: #111111;
       }
-      .doc-header .month-badge {
-        display: inline-block;
-        margin-top: 6px;
-        padding: 3px 12px;
-        border: 1.5px solid #111111;
-        font-size: 14px;
-        font-weight: 700;
-        color: #000000;
-        background: #f5f5f5;
-      }
       .meta-bar {
         display: flex;
         align-items: center;
@@ -97,16 +73,6 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         width: 100%;
         border-collapse: collapse;
         font-size: 14px;
-      }
-      thead {
-        display: table-header-group;
-      }
-      tfoot {
-        display: table-row-group;
-      }
-      tr {
-        page-break-inside: avoid;
-        break-inside: avoid;
       }
       th, td {
         border: 1px solid #222222;
@@ -135,7 +101,7 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         background: #f2f2f2;
         color: #000000;
         font-weight: 800;
-        font-size: 16px;
+        font-size: 15px;
         border-top: 2px solid #111111;
       }
       .sign-footer {
@@ -146,8 +112,6 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         justify-content: space-between;
         font-size: 14px;
         color: #111111;
-        page-break-inside: avoid;
-        break-inside: avoid;
       }
       .sign-box {
         text-align: center;
@@ -165,45 +129,110 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
       ${bodyHtml}
     </div>
   </body>
-</html>`);
-  doc.close();
+</html>`;
+}
 
-  let printed = false;
+async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void> {
+  const safeName = sanitizePdfFilename(title);
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-10000px';
+  iframe.style.top = '0';
+  iframe.style.width = '760px';
+  iframe.style.height = '1200px';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
   const cleanup = () => {
     if (iframe.parentNode) {
       iframe.parentNode.removeChild(iframe);
     }
   };
 
-  win.onafterprint = cleanup;
+  try {
+    const win = iframe.contentWindow;
+    const doc = win?.document;
+    if (!doc || !win) {
+      cleanup();
+      return;
+    }
 
-  const triggerPrint = async () => {
-    if (printed) return;
-    printed = true;
+    doc.open();
+    doc.write(buildPdfHtml(safeName, bodyHtml));
+    doc.close();
+
+    // Wait for document + Devanagari web font
+    await new Promise<void>((resolve) => {
+      if (doc.readyState === 'complete') {
+        resolve();
+      } else {
+        iframe.onload = () => resolve();
+        window.setTimeout(resolve, 1000);
+      }
+    });
+
     try {
       if (doc.fonts?.ready) {
         await Promise.race([
           doc.fonts.ready,
-          new Promise((resolve) => window.setTimeout(resolve, 1200)),
+          new Promise((resolve) => window.setTimeout(resolve, 1500)),
         ]);
       }
     } catch {
-      // proceed with system Devanagari font if fonts API is unavailable
+      // proceed with fallback system Devanagari font
     }
-    win.focus();
-    win.print();
-    window.setTimeout(cleanup, 60000);
-  };
 
-  if (doc.readyState === 'complete') {
-    window.setTimeout(() => void triggerPrint(), 150);
-  } else {
-    iframe.onload = () => window.setTimeout(() => void triggerPrint(), 150);
+    await new Promise((resolve) => window.setTimeout(resolve, 80));
+
+    const target = doc.querySelector('.page-wrap') as HTMLElement | null;
+    if (!target) {
+      cleanup();
+      return;
+    }
+
+    const canvas = await html2canvas(target, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      width: 760,
+      windowWidth: 760,
+    });
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    });
+
+    const marginX = 12;
+    const marginY = 12;
+    const contentWidth = 210 - marginX * 2;
+    const usableHeight = 297 - marginY * 2;
+    const imgHeight = (canvas.height * contentWidth) / canvas.width;
+
+    let heightLeft = imgHeight;
+    let positionY = marginY;
+
+    pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
+    heightLeft -= usableHeight;
+
+    while (heightLeft > 0) {
+      positionY -= usableHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
+      heightLeft -= usableHeight;
+    }
+
+    pdf.save(`${safeName}.pdf`);
+  } finally {
+    cleanup();
   }
 }
 
 /**
- * Generates a neat, black-and-white PDF containing the total amount for all 9 societies.
+ * Generates and directly downloads a neat, black-and-white PDF containing
+ * the total amount for all 9 societies.
  */
 export function exportAllSocietiesTotalsPdf(
   rows: PatsansthaRow[],
@@ -263,7 +292,7 @@ export function exportAllSocietiesTotalsPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="3">एकूण रक्कम (GRAND TOTAL)</td>
+          <td colspan="3">एकूण रक्कम (${escapeHtml(formatMarathiAmountInWords(grandTotal))})</td>
           <td class="right amount">${escapeHtml(formatINR(grandTotal))}</td>
         </tr>
       </tfoot>
@@ -277,12 +306,12 @@ export function exportAllSocietiesTotalsPdf(
     </div>
   `;
 
-  printHtmlAsPdf(`${mainTitle} - ${monthYearLabel}`, bodyHtml);
+  void downloadHtmlAsPdf(`${mainTitle} - सर्व ९ पतसंस्था (${monthYearLabel})`, bodyHtml);
 }
 
 /**
- * Generates a neat, black-and-white PDF for a single credit society,
- * listing every teacher's name, school/kendra, amount, and the grand total.
+ * Generates and directly downloads a neat, black-and-white PDF for a single
+ * credit society with the exact society name as the downloaded PDF file name.
  */
 export function exportSingleSocietyTotalPdf(
   society: SocietyDef,
@@ -345,7 +374,7 @@ export function exportSingleSocietyTotalPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="4">एकूण कपात रक्कम (GRAND TOTAL)</td>
+          <td colspan="4">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
           <td class="right amount">${escapeHtml(formatINR(totalAmount))}</td>
         </tr>
       </tfoot>
@@ -359,5 +388,5 @@ export function exportSingleSocietyTotalPdf(
     </div>
   `;
 
-  printHtmlAsPdf(`${mainTitle} - ${society.name} (${monthYearLabel})`, bodyHtml);
+  void downloadHtmlAsPdf(society.name, bodyHtml);
 }
