@@ -22,6 +22,7 @@ import { OtherDeductionModal } from './OtherDeductionModal';
 
 interface OtherDeductionsTableProps {
   rows: OtherDeductionRow[];
+  expectedColumnTitle?: string;
   onAddRow: (data: {
     serialNo: string;
     schoolName: string;
@@ -37,6 +38,7 @@ interface OtherDeductionsTableProps {
 
 export function OtherDeductionsTable({
   rows,
+  expectedColumnTitle = 'संस्था कपात जून 2025 खालील प्रमाणे आहे',
   onAddRow,
   onUpdateRow,
   onDeleteRow,
@@ -92,7 +94,7 @@ export function OtherDeductionsTable({
       ...SOCIETIES.map((s) => s.name),
       'एकूण',
       'Tally Match',
-      'संस्था कपात जून 2025 खालील प्रमाणे आहे',
+      expectedColumnTitle,
     ];
 
     const dataRows = filteredRows.map((r) => {
@@ -275,7 +277,7 @@ export function OtherDeductionsTable({
                     Tally Match
                   </th>
                   <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-amber-950 min-w-[165px] leading-snug">
-                    संस्था कपात जून 2025 खालील प्रमाणे आहे
+                    {expectedColumnTitle}
                   </th>
                   <th className="px-2 py-3 text-center font-bold min-w-[80px]">
                     कृती
@@ -503,6 +505,7 @@ export function OtherDeductionsTable({
           row={null}
           isNew
           defaultSerialNo={String(rows.length + 1)}
+          expectedColumnTitle={expectedColumnTitle}
           onClose={() => setIsAddingModalOpen(false)}
           onSave={(data) => {
             onAddRow(data);
@@ -515,6 +518,7 @@ export function OtherDeductionsTable({
       {editingRow && (
         <OtherDeductionModal
           row={editingRow}
+          expectedColumnTitle={expectedColumnTitle}
           onClose={() => setEditingRow(null)}
           onSave={(data) => {
             onUpdateRow(editingRow.id, (r) => ({

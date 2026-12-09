@@ -43,6 +43,7 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
   let title = 'माहे-जून2025 पतसंस्था कपात';
   let expectedColumnTitle = 'संस्था कपात जून 2025 खालील प्रमाणे आहे';
   let headerRowIndex = -1;
+  let headerCells: string[] = [];
 
   for (let i = 0; i < Math.min(10, matrix.length); i++) {
     const row = matrix[i].map((c) => (c == null ? '' : String(c).trim()));
@@ -53,14 +54,61 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
     }
     if (row.some((c) => c.includes('शाळेचे नाव')) || row.some((c) => c.includes('शिक्षकाचे नाव'))) {
       headerRowIndex = i;
-      if (row[14]) expectedColumnTitle = row[14];
+      headerCells = row;
       break;
     }
+  }
+
+  const findHeaderIndex = (patterns: string[], fallback: number): number => {
+    const idx = headerCells.findIndex((c) => {
+      const norm = c.toLowerCase().replace(/\s+/g, ' ').trim();
+      return patterns.some((p) => norm.includes(p));
+    });
+    return idx >= 0 ? idx : fallback;
+  };
+
+  const kendraCol = headerCells.findIndex((c) => c.includes('केंद्र'));
+  const hasSeparateKendraCol = kendraCol >= 0;
+
+  const serialCol = findHeaderIndex(['अ नं', 'अ.नं', 'sr', 'serial'], 0);
+  const schoolCol = findHeaderIndex(
+    ['शाळेचे नाव', 'शाळा'],
+    hasSeparateKendraCol ? 2 : 1
+  );
+  const teacherCol = findHeaderIndex(
+    ['शिक्षकाचे नाव', 'शिक्षक'],
+    hasSeparateKendraCol ? 3 : 2
+  );
+  const societyCols = SOCIETIES.map((soc, idx) => {
+    const normName = soc.name.toLowerCase().replace(/\s+/g, ' ').trim();
+    const shortKey = soc.shortName.toLowerCase().split(' ')[0];
+    const found = headerCells.findIndex((c) => {
+      const norm = c.toLowerCase().replace(/\s+/g, ' ').trim();
+      return (
+        norm.includes(normName) ||
+        norm.includes(soc.shortName.toLowerCase()) ||
+        (shortKey.length >= 3 && norm.includes(shortKey))
+      );
+    });
+    return found >= 0 ? found : teacherCol + 1 + idx;
+  });
+  const matchCol = findHeaderIndex(
+    ['tally match', 'match'],
+    teacherCol + 11
+  );
+  const expectedCol = findHeaderIndex(
+    ['संस्था कपात', 'अपेक्षित', 'खालील प्रमाणे'],
+    teacherCol + 12
+  );
+
+  if (headerCells[expectedCol]) {
+    expectedColumnTitle = headerCells[expectedCol];
   }
 
   const startIndex = headerRowIndex >= 0 ? headerRowIndex + 1 : 2;
   const parsedRows: PatsansthaRow[] = [];
   let currentKendra = 'SHIVARE MANGAON';
+  let hasActiveKendraBlock = false;
 
   for (let i = startIndex; i < matrix.length; i++) {
     const raw = matrix[i];
@@ -70,12 +118,13 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
     // Skip completely empty rows
     if (cols.every((c) => c === '')) continue;
 
-    const serialNo = cols[0] ?? '';
-    const col1 = cols[1] ?? '';
-    const teacherName = cols[2] ?? '';
-    const deductions = SOCIETIES.map((_, idx) => toNumber(cols[3 + idx]));
-    const rawFlag = cols[13] ?? '';
-    const expectedTotal = toNumber(cols[14]);
+    const serialNo = cols[serialCol] ?? '';
+    const kendraCell = hasSeparateKendraCol ? (cols[kendraCol] ?? '') : '';
+    const col1 = cols[schoolCol] ?? '';
+    const teacherName = cols[teacherCol] ?? '';
+    const deductions = societyCols.map((cIdx) => toNumber(cols[cIdx]));
+    const rawFlag = cols[matchCol] ?? '';
+    const expectedTotal = toNumber(cols[expectedCol]);
 
     // Check TOTAL / SUB TOTAL rows
     if (teacherName.toUpperCase() === 'TOTAL') {
@@ -91,6 +140,7 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
         expectedTotal,
         rawMatchFlag: rawFlag,
       });
+      hasActiveKendraBlock = false;
       continue;
     }
 
@@ -107,11 +157,43 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
         expectedTotal,
         rawMatchFlag: rawFlag,
       });
+      hasActiveKendraBlock = false;
       continue;
     }
 
-    // Kendra header or Kendra break/subtotal row (teacherName is empty, col1 has Kendra name)
-    if (!teacherName && col1) {
+    // Separate Kendra column format (16 columns: Col B = केंद्रनिहाय सारांश)
+    if (hasSeparateKendraCol && !teacherName && kendraCell) {
+      if (hasActiveKendraBlock) {
+        parsedRows.push({
+          id: `row-${i}-kendra-brk`,
+          rowNumber: i + 1,
+          kind: 'kendra_break',
+          serialNo: '',
+          schoolOrKendra: `${currentKendra} एकूण`,
+          teacherName: '',
+          kendra: currentKendra,
+          deductions: new Array(SOCIETIES.length).fill(0),
+          expectedTotal: 0,
+        });
+      }
+      currentKendra = kendraCell;
+      hasActiveKendraBlock = true;
+      parsedRows.push({
+        id: `row-${i}-kendra-hdr`,
+        rowNumber: i + 1,
+        kind: 'kendra_header',
+        serialNo,
+        schoolOrKendra: kendraCell,
+        teacherName: '',
+        kendra: kendraCell,
+        deductions: new Array(SOCIETIES.length).fill(0),
+        expectedTotal: 0,
+      });
+      continue;
+    }
+
+    // Legacy 15-column Kendra header or Kendra break/subtotal row (teacherName is empty, col1 has Kendra name)
+    if (!hasSeparateKendraCol && !teacherName && col1) {
       const hasAnyNumbers = deductions.some((n) => n !== 0) || expectedTotal !== 0 || rawFlag !== '';
       if (!hasAnyNumbers) {
         currentKendra = col1;
@@ -127,8 +209,6 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
           expectedTotal: 0,
         });
       } else {
-        // In this Excel sheet, the row marks the end of the previous block's subtotal
-        // AND introduces the next Kendra name!
         const prevKendra = currentKendra;
         currentKendra = col1;
         parsedRows.push({
@@ -149,6 +229,10 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
 
     // Teacher row
     if (teacherName) {
+      if (hasSeparateKendraCol && kendraCell) {
+        currentKendra = kendraCell;
+      }
+      hasActiveKendraBlock = true;
       parsedRows.push({
         id: `row-${i}-teacher`,
         rowNumber: i + 1,
@@ -162,6 +246,37 @@ export function parseRowsFromMatrix(matrix: (string | number | boolean | null | 
         rawMatchFlag: rawFlag,
       });
     }
+  }
+
+  // Close the final Kendra block cleanly if separate Kendra column was used and no trailing subtotal exists
+  if (
+    hasSeparateKendraCol &&
+    hasActiveKendraBlock &&
+    parsedRows.length > 0 &&
+    parsedRows[parsedRows.length - 1].kind === 'teacher'
+  ) {
+    parsedRows.push({
+      id: `row-end-kendra-brk`,
+      rowNumber: parsedRows.length + 1,
+      kind: 'kendra_break',
+      serialNo: '',
+      schoolOrKendra: `${currentKendra} एकूण`,
+      teacherName: '',
+      kendra: currentKendra,
+      deductions: new Array(SOCIETIES.length).fill(0),
+      expectedTotal: 0,
+    });
+    parsedRows.push({
+      id: `row-end-subtotal`,
+      rowNumber: parsedRows.length + 1,
+      kind: 'subtotal',
+      serialNo: '',
+      schoolOrKendra: 'सर्व केंद्रे एकूण',
+      teacherName: 'SUB TOTAL',
+      kendra: 'ALL',
+      deductions: new Array(SOCIETIES.length).fill(0),
+      expectedTotal: 0,
+    });
   }
 
   return {

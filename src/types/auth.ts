@@ -3,6 +3,7 @@ export type UserRole = 'admin' | 'user';
 export interface AppUser {
   id: string;
   username: string;
+  email?: string;
   password: string;
   displayName: string;
   role: UserRole;
@@ -13,6 +14,7 @@ export interface AppUser {
 export interface AuthSession {
   userId: string;
   username: string;
+  email?: string;
   displayName: string;
   role: UserRole;
 }
@@ -24,6 +26,7 @@ export const DEFAULT_USERS: AppUser[] = [
   {
     id: 'usr_admin_1',
     username: 'admin',
+    email: 'admin@gmail.com',
     password: 'admin123',
     displayName: 'प्रशासक (Admin)',
     role: 'admin',
@@ -33,6 +36,7 @@ export const DEFAULT_USERS: AppUser[] = [
   {
     id: 'usr_user_1',
     username: 'user',
+    email: 'user@gmail.com',
     password: 'user123',
     displayName: 'वापरकर्ता (User)',
     role: 'user',
@@ -47,7 +51,15 @@ export function loadStoredUsers(): AppUser[] {
     if (raw) {
       const parsed = JSON.parse(raw) as AppUser[];
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
+        return parsed.map((u) => {
+          if (u.id === 'usr_admin_1' && !u.email) {
+            return { ...u, email: 'admin@gmail.com' };
+          }
+          if (u.id === 'usr_user_1' && !u.email) {
+            return { ...u, email: 'user@gmail.com' };
+          }
+          return u;
+        });
       }
     }
   } catch {

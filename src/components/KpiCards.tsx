@@ -11,6 +11,7 @@ interface KpiCardsProps {
   mismatchedCount: number;
   activeStatusFilter: 'all' | 'matched' | 'mismatched';
   onFilterStatus: (status: 'all' | 'matched' | 'mismatched') => void;
+  monthLabel?: string;
 }
 
 export function KpiCards({
@@ -23,6 +24,7 @@ export function KpiCards({
   mismatchedCount,
   activeStatusFilter,
   onFilterStatus,
+  monthLabel = 'जून २०२५',
 }: KpiCardsProps) {
   const diff = totalExpected - totalEntered;
   const pct = totalExpected > 0 ? Math.min(100, (totalEntered / totalExpected) * 100) : 0;
@@ -62,7 +64,7 @@ export function KpiCards({
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              अपेक्षित संस्था कपात (जून २०२५)
+              अपेक्षित संस्था कपात ({monthLabel})
             </p>
             <p className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
               {formatINR(totalExpected)}

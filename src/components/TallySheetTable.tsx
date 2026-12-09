@@ -8,6 +8,7 @@ import { formatNumberIN, formatINR } from '../utils/formatters';
 interface TallySheetTableProps {
   rows: PatsansthaRow[];
   expectedColumnTitle: string;
+  monthLabel?: string;
   kendras: string[];
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -38,6 +39,7 @@ interface ComputedBreakTotals {
 export function TallySheetTable({
   rows,
   expectedColumnTitle,
+  monthLabel = 'जून २०२५',
   kendras,
   searchQuery,
   onSearchChange,
@@ -374,7 +376,7 @@ export function TallySheetTable({
                 Tally
               </th>
               <th className="px-3 py-3 text-right font-bold border-b border-r border-slate-700 bg-amber-950 min-w-[130px]">
-                {compactHeaders ? 'अपेक्षित कपात (जून २०२५)' : expectedColumnTitle}
+                {compactHeaders ? `अपेक्षित कपात (${monthLabel})` : expectedColumnTitle}
               </th>
               <th className="px-3 py-3 text-right font-bold border-b border-slate-700 bg-slate-900 min-w-[105px] no-print">
                 फरक / कृती
@@ -609,22 +611,33 @@ export function TallySheetTable({
                       )}
                     </td>
 
-                    <td className="p-1 text-right font-bold text-amber-900 bg-amber-50/40 border-r border-slate-200 tabular-nums">
-                      <input
-                        type="number"
-                        min={0}
-                        step={50}
-                        value={row.expectedTotal === 0 ? '' : row.expectedTotal}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onChange={(e) => {
-                          const rawVal = e.target.value;
-                          const num =
-                            rawVal === '' ? 0 : Math.max(0, Number(rawVal) || 0);
-                          onUpdateRowFields?.(row.id, { expectedTotal: num });
-                        }}
-                        placeholder="0"
-                        className="w-full text-right px-2 py-1 rounded-md tabular-nums text-[13px] font-bold text-amber-900 bg-transparent hover:bg-amber-100/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
+                    <td
+                      className="px-3 py-2 text-right font-bold text-amber-900 bg-amber-50/40 border-r border-slate-200 tabular-nums"
+                      title={
+                        !row.id.startsWith('row-custom-')
+                          ? 'Excel मधून आलेली रक्कम लॉक आहे (बदलता येत नाही)'
+                          : undefined
+                      }
+                    >
+                      {!row.id.startsWith('row-custom-') ? (
+                        <span className="select-none">{formatNumberIN(row.expectedTotal)}</span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          step={50}
+                          value={row.expectedTotal === 0 ? '' : row.expectedTotal}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onChange={(e) => {
+                            const rawVal = e.target.value;
+                            const num =
+                              rawVal === '' ? 0 : Math.max(0, Number(rawVal) || 0);
+                            onUpdateRowFields?.(row.id, { expectedTotal: num });
+                          }}
+                          placeholder="0"
+                          className="w-full text-right px-2 py-1 rounded-md tabular-nums text-[13px] font-bold text-amber-900 bg-transparent hover:bg-amber-100/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      )}
                     </td>
 
                     <td className="px-2.5 py-2 text-right tabular-nums no-print">

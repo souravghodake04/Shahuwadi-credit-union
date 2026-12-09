@@ -19,6 +19,7 @@ import { formatINR, formatNumberIN } from '../utils/formatters';
 interface SocietySummaryViewProps {
   rows: PatsansthaRow[];
   sheetTitle: string;
+  monthYearLabel?: string;
   onEditRowModal: (row: PatsansthaRow) => void;
   onNotify?: (text: string) => void;
 }
@@ -26,6 +27,7 @@ interface SocietySummaryViewProps {
 export function SocietySummaryView({
   rows,
   sheetTitle,
+  monthYearLabel = 'जून २०२५',
   onEditRowModal,
   onNotify,
 }: SocietySummaryViewProps) {
@@ -65,7 +67,7 @@ export function SocietySummaryView({
   };
 
   const handleDownloadAllTotalsPdf = () => {
-    exportAllSocietiesTotalsPdf(rows, sheetTitle);
+    exportAllSocietiesTotalsPdf(rows, sheetTitle, monthYearLabel);
     onNotify?.('सर्व ९ पतसंस्था एकूण रक्कम PDF तयार झाली!');
   };
 
@@ -74,7 +76,7 @@ export function SocietySummaryView({
     soc: SocietyDef
   ) => {
     e.stopPropagation();
-    exportSingleSocietyTotalPdf(soc, rows, sheetTitle);
+    exportSingleSocietyTotalPdf(soc, rows, sheetTitle, monthYearLabel);
     onNotify?.(`"${soc.name}" एकूण रक्कम PDF तयार झाली!`);
   };
 

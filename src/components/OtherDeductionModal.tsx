@@ -25,6 +25,7 @@ interface OtherDeductionModalProps {
   row: OtherDeductionRow | null;
   isNew?: boolean;
   defaultSerialNo?: string;
+  expectedColumnTitle?: string;
   onClose: () => void;
   onSave: (data: {
     serialNo: string;
@@ -41,6 +42,7 @@ export function OtherDeductionModal({
   row,
   isNew = false,
   defaultSerialNo = '',
+  expectedColumnTitle = 'संस्था कपात जून 2025 खालील प्रमाणे आहे',
   onClose,
   onSave,
   onDelete,
@@ -173,7 +175,7 @@ export function OtherDeductionModal({
             <div className="flex items-center gap-6 flex-wrap">
               <div>
                 <p className="text-[11px] font-semibold text-slate-500">
-                  संस्था कपात जून 2025 खालील प्रमाणे आहे
+                  {expectedColumnTitle}
                 </p>
                 <input
                   type="number"

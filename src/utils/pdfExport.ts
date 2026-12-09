@@ -51,7 +51,8 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         margin: 0;
         padding: 0;
         background: #ffffff;
-        line-height: 1.45;
+        line-height: 1.5;
+        font-size: 14px;
       }
       .page-wrap {
         width: 100%;
@@ -59,33 +60,43 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
       .doc-header {
         text-align: center;
         border-bottom: 2px solid #111111;
-        padding-bottom: 10px;
-        margin-bottom: 12px;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
       }
       .doc-header h1 {
         margin: 0;
-        font-size: 21px;
+        font-size: 26px;
         font-weight: 800;
         color: #000000;
       }
       .doc-header .subtitle {
-        margin: 4px 0 0;
-        font-size: 13px;
+        margin: 5px 0 0;
+        font-size: 16px;
         font-weight: 700;
-        color: #222222;
+        color: #111111;
+      }
+      .doc-header .month-badge {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 3px 12px;
+        border: 1.5px solid #111111;
+        font-size: 14px;
+        font-weight: 700;
+        color: #000000;
+        background: #f5f5f5;
       }
       .meta-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 12px;
-        color: #222222;
-        margin-bottom: 12px;
+        font-size: 14px;
+        color: #111111;
+        margin-bottom: 14px;
       }
       table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 12px;
+        font-size: 14px;
       }
       thead {
         display: table-header-group;
@@ -99,13 +110,14 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
       }
       th, td {
         border: 1px solid #222222;
-        padding: 7px 9px;
+        padding: 9px 11px;
         vertical-align: middle;
       }
       th {
         background: #f2f2f2;
         color: #000000;
-        font-weight: 700;
+        font-weight: 800;
+        font-size: 14px;
         text-align: left;
         border-bottom: 2px solid #111111;
       }
@@ -123,26 +135,26 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
         background: #f2f2f2;
         color: #000000;
         font-weight: 800;
-        font-size: 13px;
+        font-size: 16px;
         border-top: 2px solid #111111;
       }
       .sign-footer {
-        margin-top: 44px;
-        padding-top: 12px;
+        margin-top: 48px;
+        padding-top: 14px;
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
-        font-size: 12px;
-        color: #222222;
+        font-size: 14px;
+        color: #111111;
         page-break-inside: avoid;
         break-inside: avoid;
       }
       .sign-box {
         text-align: center;
-        min-width: 170px;
+        min-width: 185px;
       }
       .sign-line {
-        border-top: 1px solid #111111;
+        border-top: 1.5px solid #111111;
         margin-bottom: 6px;
         width: 100%;
       }
@@ -195,7 +207,8 @@ function printHtmlAsPdf(title: string, bodyHtml: string) {
  */
 export function exportAllSocietiesTotalsPdf(
   rows: PatsansthaRow[],
-  _sheetTitle = 'शाहूवाडी पतसंस्था कपात'
+  _sheetTitle = 'शाहूवाडी पतसंस्था कपात',
+  monthYearLabel = 'जून २०२५'
 ) {
   const mainTitle = 'शाहूवाडी पतसंस्था कपात';
   const teacherRows = rows.filter((r) => r.kind === 'teacher');
@@ -214,7 +227,6 @@ export function exportAllSocietiesTotalsPdf(
   });
 
   const grandTotal = societyTotals.reduce((acc, s) => acc + s.total, 0);
-  const dateStr = new Date().toLocaleDateString('mr-IN');
 
   const rowsHtml = societyTotals
     .map(
@@ -235,15 +247,15 @@ export function exportAllSocietiesTotalsPdf(
     </div>
     <div class="meta-bar">
       <span>अहवाल प्रकार: एकत्रित सारांश</span>
-      <span>दिनांक: <strong>${escapeHtml(dateStr)}</strong></span>
+      <span>महिना व वर्ष: <strong>${escapeHtml(monthYearLabel)}</strong></span>
     </div>
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 56px;">अ नं</th>
+          <th class="center" style="width: 60px;">अ नं</th>
           <th>पतसंस्थेचे नाव</th>
-          <th class="center" style="width: 110px;">सभासद संख्या</th>
-          <th class="right" style="width: 170px;">एकूण रक्कम (₹)</th>
+          <th class="center" style="width: 120px;">सभासद संख्या</th>
+          <th class="right" style="width: 185px;">एकूण रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -257,7 +269,7 @@ export function exportAllSocietiesTotalsPdf(
       </tfoot>
     </table>
     <div class="sign-footer">
-      <span>तयार दिनांक: ${escapeHtml(dateStr)}</span>
+      <span>महिना व वर्ष: ${escapeHtml(monthYearLabel)}</span>
       <div class="sign-box">
         <div class="sign-line"></div>
         <span>स्वाक्षरी / शिक्का</span>
@@ -265,7 +277,7 @@ export function exportAllSocietiesTotalsPdf(
     </div>
   `;
 
-  printHtmlAsPdf(`${mainTitle} - ९ पतसंस्था एकूण रक्कम`, bodyHtml);
+  printHtmlAsPdf(`${mainTitle} - ${monthYearLabel}`, bodyHtml);
 }
 
 /**
@@ -275,7 +287,8 @@ export function exportAllSocietiesTotalsPdf(
 export function exportSingleSocietyTotalPdf(
   society: SocietyDef,
   rows: PatsansthaRow[],
-  _sheetTitle = 'शाहूवाडी पतसंस्था कपात'
+  _sheetTitle = 'शाहूवाडी पतसंस्था कपात',
+  monthYearLabel = 'जून २०२५'
 ) {
   const mainTitle = 'शाहूवाडी पतसंस्था कपात';
   const teacherRows = rows.filter(
@@ -285,12 +298,11 @@ export function exportSingleSocietyTotalPdf(
     (acc, r) => acc + (r.deductions[society.index] ?? 0),
     0
   );
-  const dateStr = new Date().toLocaleDateString('mr-IN');
 
   const rowsHtml =
     teacherRows.length === 0
       ? `<tr>
-          <td colspan="5" class="center" style="padding: 18px; color: #555555;">
+          <td colspan="5" class="center" style="padding: 20px; color: #555555;">
             या पतसंस्थेसाठी अद्याप कोणत्याही शिक्षकाची कपात रक्कम नोंदवलेली नाही.
           </td>
         </tr>`
@@ -301,7 +313,7 @@ export function exportSingleSocietyTotalPdf(
           <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
           <td>${escapeHtml(r.kendra || '—')}</td>
           <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
-          <td style="font-weight: 600;">${escapeHtml(r.teacherName || '—')}</td>
+          <td style="font-weight: 700;">${escapeHtml(r.teacherName || '—')}</td>
           <td class="right amount">${escapeHtml(
             formatINR(r.deductions[society.index] ?? 0)
           )}</td>
@@ -316,16 +328,16 @@ export function exportSingleSocietyTotalPdf(
     </div>
     <div class="meta-bar">
       <span>एकूण सभासद शिक्षक: <strong>${teacherRows.length}</strong></span>
-      <span>दिनांक: <strong>${escapeHtml(dateStr)}</strong></span>
+      <span>महिना व वर्ष: <strong>${escapeHtml(monthYearLabel)}</strong></span>
     </div>
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 52px;">अ नं</th>
-          <th style="width: 115px;">केंद्र</th>
+          <th class="center" style="width: 58px;">अ नं</th>
+          <th style="width: 120px;">केंद्र</th>
           <th>शाळेचे नाव</th>
           <th>शिक्षकाचे नाव</th>
-          <th class="right" style="width: 130px;">कपात रक्कम (₹)</th>
+          <th class="right" style="width: 145px;">कपात रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -339,7 +351,7 @@ export function exportSingleSocietyTotalPdf(
       </tfoot>
     </table>
     <div class="sign-footer">
-      <span>तयार दिनांक: ${escapeHtml(dateStr)}</span>
+      <span>महिना व वर्ष: ${escapeHtml(monthYearLabel)}</span>
       <div class="sign-box">
         <div class="sign-line"></div>
         <span>स्वाक्षरी / शिक्का</span>
@@ -347,5 +359,5 @@ export function exportSingleSocietyTotalPdf(
     </div>
   `;
 
-  printHtmlAsPdf(`${mainTitle} - ${society.name}`, bodyHtml);
+  printHtmlAsPdf(`${mainTitle} - ${society.name} (${monthYearLabel})`, bodyHtml);
 }

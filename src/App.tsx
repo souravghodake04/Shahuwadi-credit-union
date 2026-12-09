@@ -17,8 +17,11 @@ import {
   CalendarDays,
   LogOut,
   User,
+  Users,
+  ShieldCheck,
 } from 'lucide-react';
-import { isFirebaseConfigured } from './firebase';
+import { signOut } from 'firebase/auth';
+import { auth, isFirebaseConfigured } from './firebase';
 import {
   loadAllMonthsFromCloud,
   saveTallySheetToCloud,
@@ -33,8 +36,9 @@ import {
   type PatsansthaRow,
   type SheetMetadata,
 } from './types/patsanstha';
-import { sumDeductions } from './utils/csvParser';
-import { exportToCsv, exportToXlsx, importSpreadsheetFile } from './utils/excelExport';
+import { parseRowsFromMatrix, sumDeductions } from './utils/csvParser';
+import * as XLSX from 'xlsx';
+import { exportToXlsx } from './utils/excelExport';
 import { KpiCards } from './components/KpiCards';
 import { TallySheetTable } from './components/TallySheetTable';
 import { KendraSummaryView } from './components/KendraSummaryView';
@@ -43,6 +47,8 @@ import { OtherDeductionsTable } from './components/OtherDeductionsTable';
 import { MonthlySummaryView } from './components/MonthlySummaryView';
 import { TeacherEditModal } from './components/TeacherEditModal';
 import { LoginScreen } from './components/LoginScreen';
+import { UserAccessModal } from './components/UserAccessModal';
+import { DynamicExcelUploadModal } from './components/DynamicExcelUploadModal';
 import {
   AUTH_SESSION_STORAGE_KEY,
   AUTH_USERS_STORAGE_KEY,
@@ -50,6 +56,7 @@ import {
   loadStoredUsers,
   type AppUser,
   type AuthSession,
+  type UserRole,
 } from './types/auth';
 
 const LEGACY_STORAGE_KEY = 'patsanstha_tally_june_2025_v3';
@@ -186,6 +193,11 @@ export function App() {
 
   const [editingRow, setEditingRow] = useState<PatsansthaRow | null>(null);
   const [isAddingNew, setIsAddingNew] = useState(false);
+  const [isUserAccessOpen, setIsUserAccessOpen] = useState(false);
+  const [pendingExcelUpload, setPendingExcelUpload] = useState<{
+    file: File;
+    workbook: XLSX.WorkBook;
+  } | null>(null);
   const [societyMenuOpen, setSocietyMenuOpen] = useState(false);
   const societyMenuRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -580,27 +592,80 @@ export function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const parsed = await importSpreadsheetFile(file);
-      const teacherCount = parsed.rows.filter((r) => r.kind === 'teacher').length;
-      if (teacherCount === 0) {
-        showToast('अपलोड केलेल्या फाइलमध्ये वैध शिक्षक नोंदी आढळल्या नाहीत.', 'error');
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+        showToast('अपलोड केलेल्या फाइलमध्ये कोणतीही शीट आढळली नाही.', 'error');
         return;
       }
-      setDataState({
-        metadata: parsed.metadata,
-        rows: parsed.rows,
-        isModified: true,
+
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const matrix = XLSX.utils.sheet_to_json<
+        (string | number | boolean | null | undefined)[]
+      >(firstSheet, {
+        header: 1,
+        defval: '',
+        raw: true,
       });
-      setSelectedKendra('ALL');
-      setSearchQuery('');
-      setStatusFilter('all');
-      showToast(`"${file.name}" मधून ${teacherCount} शिक्षकांचा डेटा यशस्वीरित्या लोड झाला!`);
+
+      const parsed = parseRowsFromMatrix(matrix, file.name);
+      const teacherCount = parsed.rows.filter((r) => r.kind === 'teacher').length;
+
+      if (teacherCount > 0) {
+        setDataState((prev) => ({
+          ...prev,
+          metadata: parsed.metadata,
+          rows: parsed.rows,
+          isModified: true,
+        }));
+        setSelectedKendra('ALL');
+        setSearchQuery('');
+        setStatusFilter('all');
+        setActiveTab('sheet');
+        showToast(`"${file.name}" मधून ${teacherCount} शिक्षकांचा डेटा थेट पॅनेलमध्ये लोड झाला!`);
+        return;
+      }
+
+      // Fallback to dynamic column-mapping modal if headers weren't auto-matched
+      setPendingExcelUpload({ file, workbook });
     } catch (err) {
       console.error(err);
       showToast('Excel/CSV फाइल वाचताना त्रुटी आली. कृपया फॉरमॅट तपासा.', 'error');
     } finally {
       e.target.value = '';
     }
+  };
+
+  const handleDynamicImport = (payload: {
+    metadata: SheetMetadata;
+    rows: PatsansthaRow[];
+    mode: 'replace' | 'append';
+  }) => {
+    const teacherCount = payload.rows.filter((r) => r.kind === 'teacher').length;
+    if (payload.mode === 'replace') {
+      setDataState((prev) => ({
+        ...prev,
+        metadata: payload.metadata,
+        rows: payload.rows,
+        isModified: true,
+      }));
+    } else {
+      setDataState((prev) => {
+        const existingWithoutSubtotal = prev.rows.filter(
+          (r) => r.kind !== 'subtotal'
+        );
+        return {
+          ...prev,
+          rows: [...existingWithoutSubtotal, ...payload.rows],
+          isModified: true,
+        };
+      });
+    }
+    setSelectedKendra('ALL');
+    setSearchQuery('');
+    setStatusFilter('all');
+    setActiveTab('sheet');
+    showToast(`"${payload.metadata.sourceName}" मधून ${teacherCount} शिक्षकांचा डेटा यशस्वीरित्या अपलोड झाला!`);
   };
 
   const handleResetToDefault = () => {
@@ -628,6 +693,38 @@ export function App() {
     showToast('पासवर्ड यशस्वीरित्या बदलला!');
   };
 
+  const handleSetUserActive = (userId: string, active: boolean) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, active } : u))
+    );
+    showToast(
+      active
+        ? 'युजर प्रवेश परवानगी True (सक्रिय) केली!'
+        : 'युजर प्रवेश परवानगी False (बंद) केली!'
+    );
+  };
+
+  const handleChangeUserRole = (userId: string, role: UserRole) => {
+    setUsers((prev) =>
+      prev.map((u) => (u.id === userId ? { ...u, role } : u))
+    );
+    showToast('युजरचा प्रकार (Role) अद्ययावत केला!');
+  };
+
+  const handleDeleteUser = (userId: string) => {
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    showToast('युजर खाते हटवले!');
+  };
+
+  // Auto-logout if the currently logged-in user's access was revoked
+  useEffect(() => {
+    if (!session) return;
+    const found = users.find((u) => u.id === session.userId);
+    if (found && !found.active) {
+      setSession(null);
+    }
+  }, [users, session]);
+
   if (!session) {
     return (
       <LoginScreen
@@ -642,6 +739,11 @@ export function App() {
       />
     );
   }
+
+  const activeMonthName =
+    MONTHS.find((m) => m.id === activeMonth)?.nameMr ?? 'जून';
+  const activeMonthYearLabel = `${activeMonthName} २०२५`;
+  const activeExpectedTitle = `संस्था कपात ${activeMonthName} 2025 खालील प्रमाणे आहे`;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
@@ -710,7 +812,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1.5 border border-white/15 transition-colors cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-cyan-600/20 border border-cyan-400/30 transition-all cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
                 Excel / CSV अपलोड
@@ -726,17 +828,6 @@ export function App() {
               >
                 <Download className="w-3.5 h-3.5" />
                 Excel डाउनलोड (.xlsx)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  exportToCsv(dataState.rows, dataState.metadata);
-                  showToast('CSV फाइल डाउनलोड झाली!');
-                }}
-                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold inline-flex items-center gap-1.5 border border-white/15 transition-colors cursor-pointer"
-              >
-                CSV
               </button>
 
               <button
@@ -760,14 +851,45 @@ export function App() {
                 </button>
               )}
 
-              <span className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border bg-white/10 text-slate-200 border-white/15">
-                <User className="w-3.5 h-3.5 text-cyan-300" />
-                {session.username}
+              {session.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => setIsUserAccessOpen(true)}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/35 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="एकूण युजर्स पहा व परवानगी (Access) व्यवस्थापित करा"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>युजर्स ({users.length})</span>
+                  {users.some((u) => !u.active) && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white tabular-nums">
+                      {users.filter((u) => !u.active).length} बंद
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <span
+                title={session.email ? `${session.displayName} (${session.email})` : session.displayName}
+                className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
+                  session.role === 'admin'
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
+                    : 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30'
+                }`}
+              >
+                {session.role === 'admin' ? (
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                ) : (
+                  <User className="w-3.5 h-3.5" />
+                )}
+                {session.role === 'admin' ? 'Admin' : 'User'}: {session.email || session.username}
               </span>
 
               <button
                 type="button"
                 onClick={() => {
+                  if (auth) {
+                    void signOut(auth).catch(() => {});
+                  }
                   setSession(null);
                   setActiveTab('sheet');
                 }}
@@ -800,6 +922,7 @@ export function App() {
           matchedCount={stats.matchedCount}
           mismatchedCount={stats.mismatchedCount}
           activeStatusFilter={statusFilter}
+          monthLabel={activeMonthYearLabel}
           onFilterStatus={(st) => {
             setStatusFilter(st);
             setActiveTab('sheet');
@@ -1064,7 +1187,8 @@ export function App() {
         {activeTab === 'sheet' && stats.totalTeachers > 0 && (
           <TallySheetTable
             rows={dataState.rows}
-            expectedColumnTitle={dataState.metadata.expectedColumnTitle}
+            expectedColumnTitle={activeExpectedTitle}
+            monthLabel={activeMonthYearLabel}
             kendras={stats.kendras}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -1095,6 +1219,7 @@ export function App() {
           <SocietySummaryView
             rows={dataState.rows}
             sheetTitle={dataState.metadata.title}
+            monthYearLabel={activeMonthYearLabel}
             onEditRowModal={(row) => setEditingRow(row)}
             onNotify={(msg) => showToast(msg)}
           />
@@ -1119,6 +1244,7 @@ export function App() {
         {activeTab === 'other_deductions' && (
           <OtherDeductionsTable
             rows={dataState.otherDeductions ?? []}
+            expectedColumnTitle={activeExpectedTitle}
             onAddRow={(data) => {
               setDataState((prev) => {
                 const current = prev.otherDeductions ?? [];
@@ -1167,6 +1293,7 @@ export function App() {
         <TeacherEditModal
           row={editingRow}
           kendras={stats.kendras}
+          monthLabel={activeMonthYearLabel}
           onClose={() => setEditingRow(null)}
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
@@ -1180,10 +1307,37 @@ export function App() {
           row={null}
           isNew
           kendras={stats.kendras}
+          monthLabel={activeMonthYearLabel}
           onClose={() => setIsAddingNew(false)}
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
           onDelete={handleDeleteTeacher}
+        />
+      )}
+
+      {/* Admin User Access Control Modal */}
+      {isUserAccessOpen && session.role === 'admin' && (
+        <UserAccessModal
+          session={session}
+          users={users}
+          onClose={() => setIsUserAccessOpen(false)}
+          onAddUser={handleAddUser}
+          onSetActive={handleSetUserActive}
+          onChangeRole={handleChangeUserRole}
+          onUpdatePassword={handleUpdateUserPassword}
+          onDeleteUser={handleDeleteUser}
+          onNotify={(msg, type) => showToast(msg, type)}
+        />
+      )}
+
+      {/* Dynamic Excel Upload Modal */}
+      {pendingExcelUpload && (
+        <DynamicExcelUploadModal
+          file={pendingExcelUpload.file}
+          workbook={pendingExcelUpload.workbook}
+          kendras={stats.kendras}
+          onClose={() => setPendingExcelUpload(null)}
+          onImport={handleDynamicImport}
         />
       )}
 

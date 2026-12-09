@@ -10,6 +10,7 @@ interface TeacherEditModalProps {
   row: PatsansthaRow | null;
   isNew?: boolean;
   kendras: string[];
+  monthLabel?: string;
   onClose: () => void;
   onSaveExisting: (
     rowId: string,
@@ -33,6 +34,7 @@ export function TeacherEditModal({
   row,
   isNew = false,
   kendras,
+  monthLabel = 'जून २०२५',
   onClose,
   onSaveExisting,
   onAddNew,
@@ -179,17 +181,28 @@ export function TeacherEditModal({
           >
             <div className="flex items-center gap-6 flex-wrap">
               <div>
-                <p className="text-[11px] font-semibold text-slate-500">अपेक्षित कपात (जून २०२५)</p>
-                <input
-                  type="number"
-                  min={0}
-                  value={expectedTotal === 0 ? '' : expectedTotal}
-                  onWheel={(e) => e.currentTarget.blur()}
-                  onChange={(e) =>
-                    setExpectedTotal(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0))
-                  }
-                  className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
+                <p className="text-[11px] font-semibold text-slate-500">
+                  अपेक्षित कपात ({monthLabel})
+                </p>
+                {!isNew && row && !row.id.startsWith('row-custom-') ? (
+                  <p
+                    className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums select-none"
+                    title="Excel मधून आलेली रक्कम लॉक आहे (बदलता येत नाही)"
+                  >
+                    {formatINR(expectedTotal)}
+                  </p>
+                ) : (
+                  <input
+                    type="number"
+                    min={0}
+                    value={expectedTotal === 0 ? '' : expectedTotal}
+                    onWheel={(e) => e.currentTarget.blur()}
+                    onChange={(e) =>
+                      setExpectedTotal(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0))
+                    }
+                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-semibold text-slate-500">नोंदवलेली एकूण (एकूण)</p>
