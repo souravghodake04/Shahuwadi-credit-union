@@ -6,6 +6,8 @@ import {
   ArrowRight,
   Users,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -15,7 +17,7 @@ import {
   type PatsansthaRow,
 } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
-import { formatINR, formatNumberIN } from '../utils/formatters';
+import { formatINR, formatNumberIN, toMarathiDigits } from '../utils/formatters';
 
 export interface MonthSheetSlice {
   rows: PatsansthaRow[];
@@ -23,6 +25,9 @@ export interface MonthSheetSlice {
 }
 
 interface MonthlySummaryViewProps {
+  year?: number;
+  years?: readonly number[];
+  onChangeYear?: (year: number) => void;
   activeMonth: MonthId;
   monthsData: Record<MonthId, MonthSheetSlice>;
   onSelectMonth: (monthId: MonthId) => void;
@@ -30,6 +35,9 @@ interface MonthlySummaryViewProps {
 }
 
 export function MonthlySummaryView({
+  year = 2025,
+  years = [2024, 2025, 2026, 2027, 2028, 2029, 2030],
+  onChangeYear,
   activeMonth,
   monthsData,
   onSelectMonth,
@@ -134,10 +142,10 @@ export function MonthlySummaryView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = '१२_महिने_खर्च_सारांश.csv';
+    a.download = `१२_महिने_खर्च_सारांश_${year}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify?.('१२ महिन्यांचा खर्च सारांश CSV डाउनलोड झाला!');
+    onNotify?.(`${toMarathiDigits(year)} चा १२ महिन्यांचा खर्च सारांश CSV डाउनलोड झाला!`);
   };
 
   return (
@@ -151,7 +159,7 @@ export function MonthlySummaryView({
             </div>
             <div>
               <h2 className="text-lg font-extrabold text-slate-900">
-                १२ महिने खर्च व कपात सारांश (जानेवारी ते डिसेंबर)
+                १२ महिने खर्च व कपात सारांश — {toMarathiDigits(year)} (जानेवारी ते डिसेंबर)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 प्रत्येक महिन्यात किती पैसे खर्च झाले ते पहा आणि कोणत्याही महिन्यावर क्लिक करून त्या महिन्याच्या नोंदी उघडा
@@ -159,14 +167,48 @@ export function MonthlySummaryView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer self-start lg:self-auto"
-          >
-            <Download className="w-4 h-4" />
-            १२ महिने सारांश CSV
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+            {onChangeYear && (
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900 text-white shadow-sm">
+                <button
+                  type="button"
+                  disabled={years.indexOf(year) <= 0}
+                  onClick={() => {
+                    const idx = years.indexOf(year);
+                    if (idx > 0) onChangeYear(years[idx - 1]);
+                  }}
+                  title="मागील वर्ष"
+                  className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 text-xs font-extrabold tracking-wide tabular-nums">
+                  {toMarathiDigits(year)} ({year})
+                </span>
+                <button
+                  type="button"
+                  disabled={years.indexOf(year) === -1 || years.indexOf(year) >= years.length - 1}
+                  onClick={() => {
+                    const idx = years.indexOf(year);
+                    if (idx >= 0 && idx < years.length - 1) onChangeYear(years[idx + 1]);
+                  }}
+                  title="पुढील वर्ष"
+                  className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              १२ महिने सारांश CSV
+            </button>
+          </div>
         </div>
 
         {/* Annual KPI Strip */}

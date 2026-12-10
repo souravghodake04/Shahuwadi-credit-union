@@ -37,6 +37,7 @@ interface OtherDeductionsTableProps {
   canFullEdit?: boolean;
   isAdmin?: boolean;
   societyNames?: string[];
+  year?: number;
 }
 
 export function OtherDeductionsTable({
@@ -49,6 +50,7 @@ export function OtherDeductionsTable({
   canFullEdit = true,
   isAdmin = true,
   societyNames,
+  year = 2025,
 }: OtherDeductionsTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingModalOpen, setIsAddingModalOpen] = useState(false);
@@ -133,10 +135,10 @@ export function OtherDeductionsTable({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'इतर_कपात_सारांश.csv';
+    a.download = `इतर_कपात_सारांश_${year}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    onNotify?.('इतर कपात CSV फाइल डाउनलोड झाली!');
+    onNotify?.(`इतर कपात (${year}) CSV फाइल डाउनलोड झाली!`);
   };
 
   return (

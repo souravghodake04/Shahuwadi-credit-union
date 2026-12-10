@@ -13,6 +13,8 @@ import {
   Cloud,
   CloudOff,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Check,
   CalendarDays,
   LogOut,
@@ -38,6 +40,7 @@ import {
   type SheetMetadata,
 } from './types/patsanstha';
 import { parseRowsFromMatrix, sumDeductions } from './utils/csvParser';
+import { toMarathiDigits } from './utils/formatters';
 import * as XLSX from 'xlsx';
 import { exportToXlsx } from './utils/excelExport';
 import { KpiCards } from './components/KpiCards';
@@ -63,6 +66,26 @@ import {
 const LEGACY_STORAGE_KEY = 'patsanstha_tally_june_2025_v3';
 const MONTHS_STORAGE_KEY = 'patsanstha_tally_12months_v1';
 const ACTIVE_MONTH_STORAGE_KEY = 'patsanstha_tally_active_month_v1';
+const ACTIVE_YEAR_STORAGE_KEY = 'patsanstha_tally_active_year_v1';
+const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030] as const;
+
+function getMonthsStorageKey(year: number): string {
+  return year === 2025
+    ? MONTHS_STORAGE_KEY
+    : `patsanstha_tally_12months_${year}_v1`;
+}
+
+function getInitialActiveYear(): number {
+  try {
+    const saved = Number(localStorage.getItem(ACTIVE_YEAR_STORAGE_KEY));
+    if (YEARS.includes(saved as (typeof YEARS)[number])) {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 2025;
+}
 
 type ActiveTab =
   | 'sheet'
@@ -78,14 +101,14 @@ interface StoredState {
   isModified: boolean;
 }
 
-function createEmptyState(monthId: MonthId = 'jun'): StoredState {
+function createEmptyState(monthId: MonthId = 'jun', year = 2025): StoredState {
   const monthDef = MONTHS.find((m) => m.id === monthId);
   const monthLabel = monthDef ? monthDef.nameMr : 'जून';
   return {
     metadata: {
       title: 'शाहूवाडी पतसंस्था कपात',
-      expectedColumnTitle: `संस्था कपात ${monthLabel} 2025 खालील प्रमाणे आहे`,
-      sourceName: `${monthLabel} २०२५`,
+      expectedColumnTitle: `संस्था कपात ${monthLabel} ${year} खालील प्रमाणे आहे`,
+      sourceName: `${monthLabel} ${toMarathiDigits(year)}`,
     },
     rows: [],
     otherDeductions: [],
@@ -93,14 +116,14 @@ function createEmptyState(monthId: MonthId = 'jun'): StoredState {
   };
 }
 
-function createInitialMonthsMap(): Record<MonthId, StoredState> {
+function createInitialMonthsMap(year = 2025): Record<MonthId, StoredState> {
   const base = {} as Record<MonthId, StoredState>;
   for (const m of MONTHS) {
-    base[m.id] = createEmptyState(m.id);
+    base[m.id] = createEmptyState(m.id, year);
   }
 
   try {
-    const savedMap = localStorage.getItem(MONTHS_STORAGE_KEY);
+    const savedMap = localStorage.getItem(getMonthsStorageKey(year));
     if (savedMap) {
       const parsed = JSON.parse(savedMap) as Partial<Record<MonthId, StoredState>>;
       for (const m of MONTHS) {
@@ -112,12 +135,14 @@ function createInitialMonthsMap(): Record<MonthId, StoredState> {
       return base;
     }
 
-    // Migrate legacy single-month June data seamlessly
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacy) {
-      const parsed = JSON.parse(legacy) as StoredState;
-      if (parsed && Array.isArray(parsed.rows)) {
-        base.jun = parsed;
+    // Migrate legacy single-month June 2025 data seamlessly
+    if (year === 2025) {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const parsed = JSON.parse(legacy) as StoredState;
+        if (parsed && Array.isArray(parsed.rows)) {
+          base.jun = parsed;
+        }
       }
     }
   } catch {
@@ -204,13 +229,35 @@ export function App() {
     }
   }, [session]);
 
+  const [activeYear, setActiveYear] = useState<number>(() =>
+    getInitialActiveYear()
+  );
   const [monthsData, setMonthsData] = useState<Record<MonthId, StoredState>>(() =>
-    createInitialMonthsMap()
+    createInitialMonthsMap(getInitialActiveYear())
   );
   const [activeMonth, setActiveMonth] = useState<MonthId>(() =>
     getInitialActiveMonth()
   );
   const dataState = monthsData[activeMonth];
+
+  const handleChangeYear = (nextYear: number) => {
+    if (nextYear === activeYear) return;
+    try {
+      localStorage.setItem(
+        getMonthsStorageKey(activeYear),
+        JSON.stringify(monthsData)
+      );
+      localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, String(nextYear));
+    } catch {
+      // ignore storage errors
+    }
+    hasLoadedCloudRef.current = false;
+    setMonthsData(createInitialMonthsMap(nextYear));
+    setActiveYear(nextYear);
+    setSelectedKendra('ALL');
+    setSearchQuery('');
+    showToast(`${toMarathiDigits(nextYear)} (${nextYear}) वर्ष निवडले!`);
+  };
 
   const setDataState = (
     updater: StoredState | ((prev: StoredState) => StoredState)
@@ -269,12 +316,13 @@ export function App() {
     };
   }, [societyMenuOpen]);
 
-  // Load initial data for all 12 months from Firestore when Firebase is configured
+  // Load initial data for all 12 months from Firestore for activeYear
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
     let cancelled = false;
-    loadAllMonthsFromCloud()
+    const yearToLoad = activeYear;
+    loadAllMonthsFromCloud(yearToLoad)
       .then(async (cloudMap) => {
         if (cancelled) return;
         const hasAnyCloud = Object.keys(cloudMap).length > 0;
@@ -288,8 +336,12 @@ export function App() {
             }
             return merged;
           });
-        } else {
-          await saveTallySheetToCloud(monthsData[activeMonth], activeMonth);
+        } else if (monthsData[activeMonth].rows.length > 0) {
+          await saveTallySheetToCloud(
+            monthsData[activeMonth],
+            activeMonth,
+            yearToLoad
+          );
         }
         if (cancelled) return;
         hasLoadedCloudRef.current = true;
@@ -311,13 +363,17 @@ export function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [activeYear]);
 
-  // Persist changes to localStorage and debounced to Firestore for activeMonth
+  // Persist changes to localStorage and debounced to Firestore for activeMonth & activeYear
   useEffect(() => {
     try {
-      localStorage.setItem(MONTHS_STORAGE_KEY, JSON.stringify(monthsData));
+      localStorage.setItem(
+        getMonthsStorageKey(activeYear),
+        JSON.stringify(monthsData)
+      );
       localStorage.setItem(ACTIVE_MONTH_STORAGE_KEY, activeMonth);
+      localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, String(activeYear));
     } catch {
       // ignore storage quota errors
     }
@@ -326,9 +382,10 @@ export function App() {
 
     setCloudStatus('syncing');
     const monthToSave = activeMonth;
+    const yearToSave = activeYear;
     const payloadToSave = monthsData[monthToSave];
     const timer = window.setTimeout(() => {
-      saveTallySheetToCloud(payloadToSave, monthToSave)
+      saveTallySheetToCloud(payloadToSave, monthToSave, yearToSave)
         .then(() => setCloudStatus('synced'))
         .catch((err) => {
           console.error('Firestore save failed:', err);
@@ -341,7 +398,7 @@ export function App() {
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [monthsData, activeMonth]);
+  }, [monthsData, activeMonth, activeYear]);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToast({ text, type });
@@ -798,8 +855,8 @@ export function App() {
 
   const activeMonthName =
     MONTHS.find((m) => m.id === activeMonth)?.nameMr ?? 'जून';
-  const activeMonthYearLabel = `${activeMonthName} २०२५`;
-  const activeExpectedTitle = `संस्था कपात ${activeMonthName} 2025 खालील प्रमाणे आहे`;
+  const activeMonthYearLabel = `${activeMonthName} ${toMarathiDigits(activeYear)}`;
+  const activeExpectedTitle = `संस्था कपात ${activeMonthName} ${activeYear} खालील प्रमाणे आहे`;
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
@@ -886,14 +943,15 @@ export function App() {
                       expectedColumnTitle: activeExpectedTitle,
                     },
                     activeMonthName,
-                    societyNames
+                    societyNames,
+                    activeYear
                   );
-                  showToast(`${activeMonthName} महिन्याची Excel (.xlsx) फाइल डाउनलोड झाली!`);
+                  showToast(`${activeMonthName} ${toMarathiDigits(activeYear)} ची Excel (.xlsx) फाइल डाउनलोड झाली!`);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Excel डाउनलोड ({activeMonthName})
+                Excel डाउनलोड ({activeMonthName} {toMarathiDigits(activeYear)})
               </button>
 
               {canFullEdit && (
@@ -1176,33 +1234,78 @@ export function App() {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto self-start lg:self-auto">
-            <label
-              htmlFor="active-month-select"
-              className="text-xs font-bold text-slate-600 inline-flex items-center gap-1.5 shrink-0"
-            >
-              <CalendarDays className="w-4 h-4 text-blue-600" />
-              महिना:
-            </label>
-            <select
-              id="active-month-select"
-              value={activeMonth}
-              onChange={(e) => {
-                const nextMonth = e.target.value as MonthId;
-                setActiveMonth(nextMonth);
-                setSelectedKendra('ALL');
-                setSearchQuery('');
-                const label = MONTHS.find((m) => m.id === nextMonth)?.nameMr ?? nextMonth;
-                showToast(`${label} महिना निवडला!`);
-              }}
-              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-            >
-              {MONTHS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.number}. {m.nameMr} ({m.nameEn})
-                </option>
-              ))}
-            </select>
+          {/* Attractive & Easy Year + Month Switcher */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto self-start lg:self-auto bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
+            {/* Year Quick Stepper + Select */}
+            <div className="flex items-center gap-0.5 rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white px-1 py-1 shadow-xs">
+              <button
+                type="button"
+                disabled={YEARS.indexOf(activeYear as (typeof YEARS)[number]) <= 0}
+                onClick={() => {
+                  const idx = YEARS.indexOf(activeYear as (typeof YEARS)[number]);
+                  if (idx > 0) handleChangeYear(YEARS[idx - 1]);
+                }}
+                title="मागील वर्ष"
+                className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <select
+                id="active-year-select"
+                aria-label="वर्ष निवडा"
+                value={activeYear}
+                onChange={(e) => handleChangeYear(Number(e.target.value))}
+                className="bg-transparent text-white text-xs sm:text-sm font-extrabold px-1.5 py-0.5 focus:outline-none cursor-pointer"
+              >
+                {YEARS.map((yr) => (
+                  <option key={yr} value={yr} className="text-slate-900 bg-white font-bold">
+                    {toMarathiDigits(yr)} ({yr})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={
+                  YEARS.indexOf(activeYear as (typeof YEARS)[number]) >=
+                  YEARS.length - 1
+                }
+                onClick={() => {
+                  const idx = YEARS.indexOf(activeYear as (typeof YEARS)[number]);
+                  if (idx >= 0 && idx < YEARS.length - 1) {
+                    handleChangeYear(YEARS[idx + 1]);
+                  }
+                }}
+                title="पुढील वर्ष"
+                className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Month Select */}
+            <div className="flex-1 sm:flex-none flex items-center gap-1.5 rounded-xl bg-blue-50/80 border border-blue-200/70 px-2.5 py-1.5">
+              <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+              <select
+                id="active-month-select"
+                aria-label="महिना निवडा"
+                value={activeMonth}
+                onChange={(e) => {
+                  const nextMonth = e.target.value as MonthId;
+                  setActiveMonth(nextMonth);
+                  setSelectedKendra('ALL');
+                  setSearchQuery('');
+                  const label = MONTHS.find((m) => m.id === nextMonth)?.nameMr ?? nextMonth;
+                  showToast(`${label} ${toMarathiDigits(activeYear)} महिना निवडला!`);
+                }}
+                className="w-full sm:w-auto bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {MONTHS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.number}. {m.nameMr} ({m.nameEn})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1313,6 +1416,9 @@ export function App() {
 
         {activeTab === 'months' && (
           <MonthlySummaryView
+            year={activeYear}
+            years={YEARS}
+            onChangeYear={handleChangeYear}
             activeMonth={activeMonth}
             monthsData={monthsData}
             onSelectMonth={(monthId) => {
@@ -1331,6 +1437,7 @@ export function App() {
           <OtherDeductionsTable
             rows={dataState.otherDeductions ?? []}
             societyNames={societyNames}
+            year={activeYear}
             expectedColumnTitle={activeExpectedTitle}
             canFullEdit={canFullEdit}
             isAdmin={effectiveRole === 'admin'}

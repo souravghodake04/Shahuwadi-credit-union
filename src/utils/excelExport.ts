@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import type { PatsansthaRow, SheetMetadata, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { parseRowsFromMatrix, sumDeductions } from './csvParser';
+import { toMarathiDigits } from './formatters';
 
 export async function importSpreadsheetFile(file: File): Promise<{
   metadata: SheetMetadata;
@@ -26,7 +27,8 @@ export function buildExportMatrix(
   rows: PatsansthaRow[],
   metadata: SheetMetadata,
   monthNameMr = 'जून',
-  societyNames?: string[]
+  societyNames?: string[],
+  year = 2025
 ): (string | number)[][] {
   const headers = [
     'अ नं',
@@ -35,11 +37,11 @@ export function buildExportMatrix(
     ...SOCIETIES.map((s, idx) => societyNames?.[idx]?.trim() || s.name),
     'एकूण',
     'Tally Match',
-    metadata.expectedColumnTitle || `संस्था कपात ${monthNameMr} 2025 खालील प्रमाणे आहे`,
+    metadata.expectedColumnTitle || `संस्था कपात ${monthNameMr} ${year} खालील प्रमाणे आहे`,
   ];
 
   const sheetData: (string | number)[][] = [
-    ['', `शाहूवाडी पतसंस्था कपात - ${monthNameMr} २०२५`, ...new Array(13).fill('')],
+    ['', `शाहूवाडी पतसंस्था कपात - ${monthNameMr} ${toMarathiDigits(year)} (${year})`, ...new Array(13).fill('')],
     headers,
     new Array(15).fill(''),
   ];
@@ -136,9 +138,10 @@ export function exportToXlsx(
   rows: PatsansthaRow[],
   metadata: SheetMetadata,
   monthNameMr = 'जून',
-  societyNames?: string[]
+  societyNames?: string[],
+  year = 2025
 ) {
-  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames);
+  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames, year);
   const worksheet = XLSX.utils.aoa_to_sheet(matrix);
 
   // Set readable column widths
@@ -153,9 +156,9 @@ export function exportToXlsx(
   ];
 
   const workbook = XLSX.utils.book_new();
-  const sheetTabName = `पतसंस्था कपात - ${monthNameMr}`.slice(0, 31);
+  const sheetTabName = `पतसंस्था ${monthNameMr} ${year}`.slice(0, 31);
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetTabName);
-  XLSX.writeFile(workbook, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_2025.xlsx`);
+  XLSX.writeFile(workbook, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_${year}.xlsx`);
 }
 
 function downloadMatrixAsCsv(matrix: (string | number)[][], filename: string) {
@@ -173,10 +176,12 @@ function downloadMatrixAsCsv(matrix: (string | number)[][], filename: string) {
 export function exportToCsv(
   rows: PatsansthaRow[],
   metadata: SheetMetadata,
-  monthNameMr = 'जून'
+  monthNameMr = 'जून',
+  societyNames?: string[],
+  year = 2025
 ) {
-  const matrix = buildExportMatrix(rows, metadata, monthNameMr);
-  downloadMatrixAsCsv(matrix, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_2025.csv`);
+  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames, year);
+  downloadMatrixAsCsv(matrix, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_${year}.csv`);
 }
 
 /**

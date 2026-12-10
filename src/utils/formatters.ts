@@ -1,5 +1,11 @@
 const inrFormatter = new Intl.NumberFormat('en-IN');
 
+const MARATHI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+
+export function toMarathiDigits(value: number | string): string {
+  return String(value).replace(/\d/g, (d) => MARATHI_DIGITS[Number(d)] ?? d);
+}
+
 export function formatINR(amount: number): string {
   return `₹${inrFormatter.format(Math.round(amount))}`;
 }

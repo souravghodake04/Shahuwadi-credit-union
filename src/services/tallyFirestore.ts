@@ -20,22 +20,26 @@ export interface TallySheetPayload {
 const COLLECTION_NAME = 'tallySheets';
 const TEACHERS_COLLECTION = 'teachers';
 
-export function getFirestoreDocIdForMonth(monthId: MonthId): string {
-  return monthId === 'jun' ? 'june_2025_v1' : `month_2025_${monthId}`;
+export function getFirestoreDocIdForMonth(monthId: MonthId, year = 2025): string {
+  if (year === 2025) {
+    return monthId === 'jun' ? 'june_2025_v1' : `month_2025_${monthId}`;
+  }
+  return `month_${year}_${monthId}`;
 }
 
 /**
  * Loads the saved tally sheet from Firestore, or returns null if not found or unconfigured.
  */
 export async function loadTallySheetFromCloud(
-  monthId: MonthId = 'jun'
+  monthId: MonthId = 'jun',
+  year = 2025
 ): Promise<TallySheetPayload | null> {
   if (!isFirebaseConfigured || !db) {
     return null;
   }
 
   const snapshot = await getDoc(
-    doc(db, COLLECTION_NAME, getFirestoreDocIdForMonth(monthId))
+    doc(db, COLLECTION_NAME, getFirestoreDocIdForMonth(monthId, year))
   );
   if (!snapshot.exists()) {
     return null;
@@ -59,7 +63,7 @@ export async function loadTallySheetFromCloud(
 /**
  * Loads all 12 months' sheets from Firestore in parallel.
  */
-export async function loadAllMonthsFromCloud(): Promise<
+export async function loadAllMonthsFromCloud(year = 2025): Promise<
   Partial<Record<MonthId, TallySheetPayload>>
 > {
   if (!isFirebaseConfigured || !db) {
@@ -68,7 +72,7 @@ export async function loadAllMonthsFromCloud(): Promise<
 
   const results = await Promise.all(
     MONTHS.map(async (m) => {
-      const payload = await loadTallySheetFromCloud(m.id);
+      const payload = await loadTallySheetFromCloud(m.id, year);
       return [m.id, payload] as const;
     })
   );
@@ -87,13 +91,14 @@ export async function loadAllMonthsFromCloud(): Promise<
  */
 export async function saveTallySheetToCloud(
   payload: TallySheetPayload,
-  monthId: MonthId = 'jun'
+  monthId: MonthId = 'jun',
+  year = 2025
 ): Promise<void> {
   if (!isFirebaseConfigured || !db) {
     return;
   }
 
-  await setDoc(doc(db, COLLECTION_NAME, getFirestoreDocIdForMonth(monthId)), {
+  await setDoc(doc(db, COLLECTION_NAME, getFirestoreDocIdForMonth(monthId, year)), {
     metadata: payload.metadata,
     rows: payload.rows,
     otherDeductions: payload.otherDeductions ?? [],
