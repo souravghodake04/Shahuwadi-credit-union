@@ -35,6 +35,8 @@ interface OtherDeductionsTableProps {
   onDeleteRow: (rowId: string) => void;
   onNotify?: (text: string) => void;
   canFullEdit?: boolean;
+  isAdmin?: boolean;
+  societyNames?: string[];
 }
 
 export function OtherDeductionsTable({
@@ -45,6 +47,8 @@ export function OtherDeductionsTable({
   onDeleteRow,
   onNotify,
   canFullEdit = true,
+  isAdmin = true,
+  societyNames,
 }: OtherDeductionsTableProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingModalOpen, setIsAddingModalOpen] = useState(false);
@@ -93,7 +97,7 @@ export function OtherDeductionsTable({
       'अ नं',
       'शाळेचे नाव',
       'शिक्षकाचे नाव',
-      ...SOCIETIES.map((s) => s.name),
+      ...SOCIETIES.map((s, idx) => societyNames?.[idx]?.trim() || s.name),
       'एकूण',
       'Tally Match',
       expectedColumnTitle,
@@ -155,15 +159,15 @@ export function OtherDeductionsTable({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+              <div className="relative w-full sm:w-auto">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="शाळा किंवा शिक्षक शोधा..."
-                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-52 transition-colors"
+                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-full sm:w-52 transition-colors"
                 />
               </div>
 
@@ -265,15 +269,18 @@ export function OtherDeductionsTable({
                   <th className="px-3 py-3 text-left font-bold border-r border-slate-700 min-w-[190px]">
                     शिक्षकाचे नाव
                   </th>
-                  {SOCIETIES.map((soc) => (
+                  {SOCIETIES.map((soc, idx) => {
+                    const socName = societyNames?.[idx]?.trim() || soc.name;
+                    return (
                     <th
                       key={soc.id}
                       className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[125px] leading-snug"
-                      title={soc.name}
+                      title={socName}
                     >
-                      {soc.name}
+                      {socName}
                     </th>
-                  ))}
+                    );
+                  })}
                   <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950 min-w-[100px]">
                     एकूण
                   </th>
@@ -311,7 +318,6 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
-                            disabled={!canFullEdit}
                             value={row.serialNo}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -320,7 +326,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="१"
-                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-medium text-slate-700 disabled:hover:border-transparent"
+                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-medium text-slate-700"
                           />
                         </td>
 
@@ -328,7 +334,6 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
-                            disabled={!canFullEdit}
                             value={row.schoolName}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -337,7 +342,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शाळेचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none text-slate-800 disabled:hover:border-transparent"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none text-slate-800"
                           />
                         </td>
 
@@ -345,7 +350,6 @@ export function OtherDeductionsTable({
                         <td className="p-1.5 border-r border-slate-200">
                           <input
                             type="text"
-                            disabled={!canFullEdit}
                             value={row.teacherName}
                             onChange={(e) =>
                               onUpdateRow(row.id, (r) => ({
@@ -354,7 +358,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शिक्षकाचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none font-semibold text-slate-900 disabled:hover:border-transparent"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none font-semibold text-slate-900"
                           />
                         </td>
 
@@ -423,25 +427,33 @@ export function OtherDeductionsTable({
                         </td>
 
                         {/* अपेक्षित कपात */}
-                        <td className="p-1.5 border-r border-slate-200 bg-amber-50/35">
-                          <input
-                            type="number"
-                            min={0}
-                            disabled={!canFullEdit}
-                            value={row.expectedTotal === 0 ? '' : row.expectedTotal}
-                            placeholder="0"
-                            onChange={(e) => {
-                              const nextExpected = Math.max(
-                                0,
-                                Number(e.target.value) || 0
-                              );
-                              onUpdateRow(row.id, (r) => ({
-                                ...r,
-                                expectedTotal: nextExpected,
-                              }));
-                            }}
-                            className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-bold text-slate-900 disabled:hover:border-transparent"
-                          />
+                        <td
+                          className="p-1.5 border-r border-slate-200 bg-amber-50/35"
+                          title={!isAdmin ? 'ही रक्कम फक्त अ‍ॅडमिन बदलू शकतो' : undefined}
+                        >
+                          {!isAdmin ? (
+                            <span className="block text-right px-2 py-1.5 tabular-nums font-bold text-slate-900 select-none">
+                              {formatNumberIN(row.expectedTotal)}
+                            </span>
+                          ) : (
+                            <input
+                              type="number"
+                              min={0}
+                              value={row.expectedTotal === 0 ? '' : row.expectedTotal}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const nextExpected = Math.max(
+                                  0,
+                                  Number(e.target.value) || 0
+                                );
+                                onUpdateRow(row.id, (r) => ({
+                                  ...r,
+                                  expectedTotal: nextExpected,
+                                }));
+                              }}
+                              className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-bold text-slate-900 disabled:hover:border-transparent"
+                            />
+                          )}
                         </td>
 
                         {/* Edit & Delete */}
@@ -516,6 +528,7 @@ export function OtherDeductionsTable({
           isNew
           defaultSerialNo={String(rows.length + 1)}
           expectedColumnTitle={expectedColumnTitle}
+          societyNames={societyNames}
           onClose={() => setIsAddingModalOpen(false)}
           onSave={(data) => {
             onAddRow(data);
@@ -529,7 +542,9 @@ export function OtherDeductionsTable({
         <OtherDeductionModal
           row={editingRow}
           expectedColumnTitle={expectedColumnTitle}
+          societyNames={societyNames}
           canFullEdit={canFullEdit}
+          isAdmin={isAdmin}
           onClose={() => setEditingRow(null)}
           onSave={(data) => {
             onUpdateRow(editingRow.id, (r) => ({

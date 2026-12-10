@@ -30,6 +30,7 @@ import {
 } from './services/tallyFirestore';
 import {
   MONTHS,
+  SOCIETIES,
   type CustomDeductionItem,
   type MonthId,
   type OtherDeductionRow,
@@ -138,11 +139,50 @@ function getInitialActiveMonth(): MonthId {
   return 'jun';
 }
 
+const SOCIETY_NAMES_STORAGE_KEY = 'patsanstha_society_names_v1';
+
 export function App() {
   const [users, setUsers] = useState<AppUser[]>(() => loadStoredUsers());
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession()
   );
+  const [societyNames, setSocietyNames] = useState<string[]>(() => {
+    const defaults = SOCIETIES.map((s) => s.name);
+    try {
+      const raw = localStorage.getItem(SOCIETY_NAMES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === defaults.length) {
+          return parsed.map((val, idx) =>
+            typeof val === 'string' && val.trim() ? val : defaults[idx]
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return defaults;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SOCIETY_NAMES_STORAGE_KEY,
+        JSON.stringify(societyNames)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [societyNames]);
+
+  const handleUpdateSocietyName = (index: number, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setSocietyNames((prev) =>
+      prev.map((curr, idx) => (idx === index ? trimmed : curr))
+    );
+    showToast('पतसंस्थेचे नाव अद्ययावत केले!');
+  };
 
   useEffect(() => {
     try {
@@ -762,7 +802,7 @@ export function App() {
   const activeExpectedTitle = `संस्था कपात ${activeMonthName} 2025 खालील प्रमाणे आहे`;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
+    <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
       {/* Top Navbar / Hero Header */}
       <header className="relative overflow-hidden bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white shadow-xl border-b border-white/10 no-print">
         <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl" />
@@ -839,13 +879,21 @@ export function App() {
               <button
                 type="button"
                 onClick={() => {
-                  exportToXlsx(dataState.rows, dataState.metadata);
-                  showToast('Excel (.xlsx) फाइल डाउनलोड झाली!');
+                  exportToXlsx(
+                    dataState.rows,
+                    {
+                      ...dataState.metadata,
+                      expectedColumnTitle: activeExpectedTitle,
+                    },
+                    activeMonthName,
+                    societyNames
+                  );
+                  showToast(`${activeMonthName} महिन्याची Excel (.xlsx) फाइल डाउनलोड झाली!`);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Excel डाउनलोड (.xlsx)
+                Excel डाउनलोड ({activeMonthName})
               </button>
 
               {canFullEdit && (
@@ -890,7 +938,7 @@ export function App() {
 
               <span
                 title={session.email ? `${session.displayName} (${session.email})` : session.displayName}
-                className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
+                className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border max-w-full truncate ${
                   session.role === 'admin'
                     ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
                     : 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30'
@@ -931,7 +979,7 @@ export function App() {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* KPI Dashboard Cards */}
         <KpiCards
           totalTeachers={stats.totalTeachers}
@@ -950,21 +998,21 @@ export function App() {
         />
 
         {/* View Tabs */}
-        <div className="relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
-          <div className="inline-flex flex-wrap p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm self-start gap-1">
+        <div className="relative z-30 flex flex-col xl:flex-row xl:items-center justify-between gap-3 no-print">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap w-full xl:w-auto p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm gap-1">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('sheet');
                 setSocietyMenuOpen(false);
               }}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'sheet'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
               }`}
             >
-              <Table2 className="w-4 h-4" />
+              <Table2 className="w-4 h-4 shrink-0" />
               मुख्य Excel शीट (Tally Sheet)
             </button>
             <button
@@ -973,18 +1021,18 @@ export function App() {
                 setActiveTab('kendras');
                 setSocietyMenuOpen(false);
               }}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'kendras'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" />
+              <LayoutGrid className="w-4 h-4 shrink-0" />
               केंद्रनिहाय सारांश ({stats.totalKendras})
             </button>
-            <div className="relative" ref={societyMenuRef}>
+            <div className="relative w-full lg:w-auto" ref={societyMenuRef}>
               <div
-                className={`inline-flex items-center rounded-xl transition-all ${
+                className={`flex w-full lg:w-auto items-center rounded-xl transition-all ${
                   activeTab === 'societies' || activeTab === 'other_deductions'
                     ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                     : 'text-slate-600 hover:bg-slate-100/80'
@@ -996,13 +1044,13 @@ export function App() {
                     setActiveTab('societies');
                     setSocietyMenuOpen(false);
                   }}
-                  className={`pl-4 pr-2.5 py-2 text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer rounded-l-xl ${
+                  className={`flex-1 lg:flex-initial justify-center pl-3 sm:pl-3.5 pr-2 sm:pr-2.5 py-2 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer rounded-l-xl whitespace-nowrap ${
                     activeTab === 'societies' || activeTab === 'other_deductions'
                       ? 'text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Landmark className="w-4 h-4" />
+                  <Landmark className="w-4 h-4 shrink-0" />
                   <span>
                     {activeTab === 'other_deductions'
                       ? 'पतसंस्थानिहाय सारांश (९) • इतर कपात'
@@ -1032,7 +1080,7 @@ export function App() {
               {societyMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 sm:left-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-slate-900/20 p-1.5 z-50 animate-fade-slide-up"
+                  className="absolute left-0 sm:left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-slate-900/20 p-1.5 z-50 animate-fade-slide-up"
                 >
                   <button
                     type="button"
@@ -1117,21 +1165,21 @@ export function App() {
                 setActiveTab('months');
                 setSocietyMenuOpen(false);
               }}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'months'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
               }`}
             >
-              <CalendarDays className="w-4 h-4" />
+              <CalendarDays className="w-4 h-4 shrink-0" />
               १२ महिने खर्च
             </button>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto self-start lg:self-auto">
             <label
               htmlFor="active-month-select"
-              className="text-xs font-bold text-slate-600 inline-flex items-center gap-1.5"
+              className="text-xs font-bold text-slate-600 inline-flex items-center gap-1.5 shrink-0"
             >
               <CalendarDays className="w-4 h-4 text-blue-600" />
               महिना:
@@ -1147,7 +1195,7 @@ export function App() {
                 const label = MONTHS.find((m) => m.id === nextMonth)?.nameMr ?? nextMonth;
                 showToast(`${label} महिना निवडला!`);
               }}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="flex-1 sm:flex-none px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-bold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               {MONTHS.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -1215,6 +1263,7 @@ export function App() {
         {activeTab === 'sheet' && stats.totalTeachers > 0 && (
           <TallySheetTable
             rows={dataState.rows}
+            societyNames={societyNames}
             expectedColumnTitle={activeExpectedTitle}
             monthLabel={activeMonthYearLabel}
             kendras={stats.kendras}
@@ -1231,12 +1280,14 @@ export function App() {
             onAddKendra={handleAddKendra}
             onAddRowInKendra={handleAddBlankTeacherInKendra}
             canFullEdit={canFullEdit}
+            isAdmin={effectiveRole === 'admin'}
           />
         )}
 
         {activeTab === 'kendras' && (
           <KendraSummaryView
             rows={dataState.rows}
+            societyNames={societyNames}
             onSelectKendra={(k) => {
               setSelectedKendra(k);
               setActiveTab('sheet');
@@ -1247,9 +1298,15 @@ export function App() {
         {activeTab === 'societies' && (
           <SocietySummaryView
             rows={dataState.rows}
+            societyNames={societyNames}
             sheetTitle={dataState.metadata.title}
             monthYearLabel={activeMonthYearLabel}
             onEditRowModal={(row) => setEditingRow(row)}
+            onUpdateCell={handleUpdateCell}
+            onUpdateTeacherName={(rowId, teacherName) =>
+              handleUpdateRowFields(rowId, { teacherName })
+            }
+            onUpdateSocietyName={handleUpdateSocietyName}
             onNotify={(msg) => showToast(msg)}
           />
         )}
@@ -1273,8 +1330,10 @@ export function App() {
         {activeTab === 'other_deductions' && (
           <OtherDeductionsTable
             rows={dataState.otherDeductions ?? []}
+            societyNames={societyNames}
             expectedColumnTitle={activeExpectedTitle}
             canFullEdit={canFullEdit}
+            isAdmin={effectiveRole === 'admin'}
             onAddRow={(data) => {
               setDataState((prev) => {
                 const current = prev.otherDeductions ?? [];
@@ -1322,9 +1381,11 @@ export function App() {
       {editingRow && (
         <TeacherEditModal
           row={editingRow}
+          societyNames={societyNames}
           kendras={stats.kendras}
           monthLabel={activeMonthYearLabel}
           canFullEdit={canFullEdit}
+          isAdmin={effectiveRole === 'admin'}
           onClose={() => setEditingRow(null)}
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
@@ -1337,6 +1398,7 @@ export function App() {
         <TeacherEditModal
           row={null}
           isNew
+          societyNames={societyNames}
           kendras={stats.kendras}
           monthLabel={activeMonthYearLabel}
           onClose={() => setIsAddingNew(false)}
@@ -1376,7 +1438,7 @@ export function App() {
       {/* Toast Notification */}
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border flex items-center gap-2.5 text-xs sm:text-sm font-semibold transition-all no-print ${
+          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 px-4 py-3 rounded-xl shadow-lg border flex items-center gap-2.5 text-xs sm:text-sm font-semibold transition-all no-print ${
             toast.type === 'success'
               ? 'bg-slate-900 text-white border-emerald-500/40'
               : 'bg-rose-950 text-rose-100 border-rose-500/50'

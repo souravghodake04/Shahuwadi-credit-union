@@ -29,6 +29,8 @@ interface TeacherEditModalProps {
   }) => void;
   onDelete?: (row: PatsansthaRow) => void;
   canFullEdit?: boolean;
+  isAdmin?: boolean;
+  societyNames?: string[];
 }
 
 export function TeacherEditModal({
@@ -41,6 +43,8 @@ export function TeacherEditModal({
   onAddNew,
   onDelete,
   canFullEdit = true,
+  isAdmin = true,
+  societyNames,
 }: TeacherEditModalProps) {
   const [serialNo, setSerialNo] = useState(row?.serialNo ?? '');
   const [schoolName, setSchoolName] = useState(row?.schoolOrKendra ?? '');
@@ -186,10 +190,10 @@ export function TeacherEditModal({
                 <p className="text-[11px] font-semibold text-slate-500">
                   अपेक्षित कपात ({monthLabel})
                 </p>
-                {(!isNew && row && !row.id.startsWith('row-custom-')) || !canFullEdit ? (
+                {!isAdmin ? (
                   <p
                     className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums select-none"
-                    title="ही रक्कम लॉक आहे (फक्त अ‍ॅडमिन बदलू शकतो)"
+                    title="ही रक्कम फक्त अ‍ॅडमिन बदलू शकतो"
                   >
                     {formatINR(expectedTotal)}
                   </p>
@@ -262,7 +266,9 @@ export function TeacherEditModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {SOCIETIES.map((soc, idx) => (
+              {SOCIETIES.map((soc, idx) => {
+                const socName = societyNames?.[idx]?.trim() || soc.name;
+                return (
                 <div
                   key={soc.id}
                   className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-indigo-300 transition-colors"
@@ -273,8 +279,8 @@ export function TeacherEditModal({
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: soc.color }}
                       />
-                      <label className="text-xs font-semibold text-slate-700 truncate" title={soc.name}>
-                        {soc.name}
+                      <label className="text-xs font-semibold text-slate-700 truncate" title={socName}>
+                        {socName}
                       </label>
                     </div>
                   </div>
@@ -307,7 +313,8 @@ export function TeacherEditModal({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

@@ -6,6 +6,7 @@ import { formatINR, formatNumberIN } from '../utils/formatters';
 
 interface KendraSummaryViewProps {
   rows: PatsansthaRow[];
+  societyNames?: string[];
   onSelectKendra: (kendra: string) => void;
 }
 
@@ -19,7 +20,7 @@ interface KendraStat {
   societyTotals: number[];
 }
 
-export function KendraSummaryView({ rows, onSelectKendra }: KendraSummaryViewProps) {
+export function KendraSummaryView({ rows, societyNames, onSelectKendra }: KendraSummaryViewProps) {
   const map = new Map<string, { schools: Set<string>; stat: KendraStat }>();
 
   for (const row of rows) {
@@ -158,9 +159,9 @@ export function KendraSummaryView({ rows, onSelectKendra }: KendraSummaryViewPro
               <tr className="bg-slate-900 text-white">
                 <th className="px-3 py-3 text-left font-bold border-r border-slate-700">केंद्र</th>
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700">शिक्षक</th>
-                {SOCIETIES.map((s) => (
+                {SOCIETIES.map((s, idx) => (
                   <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px]">
-                    {s.shortName}
+                    {societyNames?.[idx]?.trim() || s.shortName}
                   </th>
                 ))}
                 <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950">

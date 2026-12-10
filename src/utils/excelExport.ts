@@ -22,42 +22,56 @@ export async function importSpreadsheetFile(file: File): Promise<{
 /**
  * Compute live subtotals for each section & grand total so exported Excel matches the live app state.
  */
-export function buildExportMatrix(rows: PatsansthaRow[], metadata: SheetMetadata): (string | number)[][] {
+export function buildExportMatrix(
+  rows: PatsansthaRow[],
+  metadata: SheetMetadata,
+  monthNameMr = 'जून',
+  societyNames?: string[]
+): (string | number)[][] {
   const headers = [
     'अ नं',
     'शाळेचे नाव',
     'शिक्षकाचे नाव',
-    ...SOCIETIES.map((s) => s.name),
+    ...SOCIETIES.map((s, idx) => societyNames?.[idx]?.trim() || s.name),
     'एकूण',
     'Tally Match',
-    metadata.expectedColumnTitle || 'संस्था कपात जून 2025 खालील प्रमाणे आहे',
+    metadata.expectedColumnTitle || `संस्था कपात ${monthNameMr} 2025 खालील प्रमाणे आहे`,
   ];
 
   const sheetData: (string | number)[][] = [
-    ['', metadata.title || 'माहे-जून2025 पतसंस्था कपात', ...new Array(13).fill('')],
+    ['', `शाहूवाडी पतसंस्था कपात - ${monthNameMr} २०२५`, ...new Array(13).fill('')],
     headers,
     new Array(15).fill(''),
   ];
 
   // Track running block totals for kendra_break and total rows
   let blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+  let blockCustom = 0;
   let blockExpected = 0;
 
   const grandSocietyTotals = new Array(SOCIETIES.length).fill(0);
+  let grandCustom = 0;
   let grandExpected = 0;
 
   for (const row of rows) {
     if (row.kind === 'kendra_header') {
       sheetData.push([row.serialNo, row.schoolOrKendra, '', ...new Array(12).fill('')]);
       blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'teacher') {
-      const rowSum = sumDeductions(row.deductions);
+      const rowSum = sumDeductions(row.deductions, row.customDeductions);
       const isMatch = rowSum === row.expectedTotal ? 'True' : 'False';
       row.deductions.forEach((val, idx) => {
         blockSocietyTotals[idx] += val;
         grandSocietyTotals[idx] += val;
       });
+      const customSum = (row.customDeductions ?? []).reduce(
+        (acc, c) => acc + (Number(c.amount) || 0),
+        0
+      );
+      blockCustom += customSum;
+      grandCustom += customSum;
       blockExpected += row.expectedTotal;
       grandExpected += row.expectedTotal;
 
@@ -71,7 +85,7 @@ export function buildExportMatrix(rows: PatsansthaRow[], metadata: SheetMetadata
         row.expectedTotal,
       ]);
     } else if (row.kind === 'kendra_break') {
-      const blockSum = sumDeductions(blockSocietyTotals);
+      const blockSum = sumDeductions(blockSocietyTotals) + blockCustom;
       const isMatch = blockSum === blockExpected ? 'True' : 'False';
       sheetData.push([
         row.serialNo,
@@ -83,9 +97,10 @@ export function buildExportMatrix(rows: PatsansthaRow[], metadata: SheetMetadata
         blockExpected,
       ]);
       blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'total') {
-      const blockSum = sumDeductions(blockSocietyTotals);
+      const blockSum = sumDeductions(blockSocietyTotals) + blockCustom;
       const isMatch = blockSum === blockExpected ? 'True' : 'False';
       sheetData.push([
         row.serialNo,
@@ -97,9 +112,10 @@ export function buildExportMatrix(rows: PatsansthaRow[], metadata: SheetMetadata
         blockExpected,
       ]);
       blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'subtotal') {
-      const grandSum = sumDeductions(grandSocietyTotals);
+      const grandSum = sumDeductions(grandSocietyTotals) + grandCustom;
       const isMatch = grandSum === grandExpected ? 'True' : 'False';
       sheetData.push([
         '',
@@ -116,8 +132,13 @@ export function buildExportMatrix(rows: PatsansthaRow[], metadata: SheetMetadata
   return sheetData;
 }
 
-export function exportToXlsx(rows: PatsansthaRow[], metadata: SheetMetadata) {
-  const matrix = buildExportMatrix(rows, metadata);
+export function exportToXlsx(
+  rows: PatsansthaRow[],
+  metadata: SheetMetadata,
+  monthNameMr = 'जून',
+  societyNames?: string[]
+) {
+  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames);
   const worksheet = XLSX.utils.aoa_to_sheet(matrix);
 
   // Set readable column widths
@@ -132,8 +153,9 @@ export function exportToXlsx(rows: PatsansthaRow[], metadata: SheetMetadata) {
   ];
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'पतसंस्था कपात');
-  XLSX.writeFile(workbook, 'Patsanstha_Kapat_June_2025_Reconciled.xlsx');
+  const sheetTabName = `पतसंस्था कपात - ${monthNameMr}`.slice(0, 31);
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetTabName);
+  XLSX.writeFile(workbook, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_2025.xlsx`);
 }
 
 function downloadMatrixAsCsv(matrix: (string | number)[][], filename: string) {
@@ -148,9 +170,13 @@ function downloadMatrixAsCsv(matrix: (string | number)[][], filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export function exportToCsv(rows: PatsansthaRow[], metadata: SheetMetadata) {
-  const matrix = buildExportMatrix(rows, metadata);
-  downloadMatrixAsCsv(matrix, 'Patsanstha_Kapat_June_2025_Reconciled.csv');
+export function exportToCsv(
+  rows: PatsansthaRow[],
+  metadata: SheetMetadata,
+  monthNameMr = 'जून'
+) {
+  const matrix = buildExportMatrix(rows, metadata, monthNameMr);
+  downloadMatrixAsCsv(matrix, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_2025.csv`);
 }
 
 /**

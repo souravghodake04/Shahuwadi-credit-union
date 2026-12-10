@@ -28,6 +28,8 @@ interface TallySheetTableProps {
   onAddKendra?: (name: string) => void;
   onAddRowInKendra?: (kendraName: string) => void;
   canFullEdit?: boolean;
+  isAdmin?: boolean;
+  societyNames?: string[];
 }
 
 interface ComputedBreakTotals {
@@ -55,7 +57,21 @@ export function TallySheetTable({
   onAddKendra,
   onAddRowInKendra,
   canFullEdit = true,
+  isAdmin = true,
+  societyNames,
 }: TallySheetTableProps) {
+  const effectiveSocieties = useMemo(
+    () =>
+      SOCIETIES.map((soc, idx) => {
+        const custom = societyNames?.[idx]?.trim();
+        return {
+          ...soc,
+          name: custom || soc.name,
+          shortName: custom || soc.shortName,
+        };
+      }),
+    [societyNames]
+  );
   const [compactHeaders, setCompactHeaders] = useState(false);
   const [isAddingKendra, setIsAddingKendra] = useState(false);
   const [newKendraName, setNewKendraName] = useState('');
@@ -201,7 +217,7 @@ export function TallySheetTable({
       <div className="p-4 border-b border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-indigo-50/30 flex flex-col lg:flex-row lg:items-center gap-3 justify-between no-print">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
           {/* Search Input */}
-          <div className="relative flex-1 min-w-[220px] max-w-md">
+          <div className="relative flex-1 w-full sm:min-w-[220px] max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -222,7 +238,7 @@ export function TallySheetTable({
           </div>
 
           {/* Kendra Dropdown */}
-          <div className="relative min-w-[200px]">
+          <div className="relative w-full sm:w-auto sm:min-w-[200px]">
             {isAddingKendra ? (
               <div className="flex items-center gap-1.5 bg-white border border-indigo-400 rounded-xl p-1 shadow-xs">
                 <input
@@ -291,7 +307,7 @@ export function TallySheetTable({
           </div>
 
           {/* Status Segmented Filter */}
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
+          <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 gap-0.5 max-w-full">
             {(
               [
                 { key: 'all', label: 'सर्व' },
@@ -347,16 +363,16 @@ export function TallySheetTable({
         <table className="w-full border-collapse text-xs sm:text-[13px]">
           <thead className="sticky top-0 z-30">
             <tr className="bg-slate-900 text-white">
-              <th className="sticky left-0 z-40 bg-slate-900 px-3 py-3 text-center font-bold border-b border-r border-slate-700 w-[60px] min-w-[60px]">
+              <th className="lg:sticky lg:left-0 lg:z-40 bg-slate-900 px-2.5 sm:px-3 py-3 text-center font-bold border-b border-r border-slate-700 w-[52px] min-w-[52px] lg:w-[60px] lg:min-w-[60px]">
                 अ नं
               </th>
-              <th className="sticky left-[60px] z-40 bg-slate-900 px-3 py-3 text-left font-bold border-b border-r border-slate-700 w-[230px] min-w-[230px]">
+              <th className="lg:sticky lg:left-[60px] lg:z-40 bg-slate-900 px-2.5 sm:px-3 py-3 text-left font-bold border-b border-r border-slate-700 min-w-[145px] lg:w-[230px] lg:min-w-[230px]">
                 शाळेचे नाव
               </th>
-              <th className="sticky left-[290px] z-40 bg-slate-900 px-3 py-3 text-left font-bold border-b border-r-2 border-slate-600 w-[230px] min-w-[230px] shadow-[4px_0_8px_-2px_rgba(0,0,0,0.25)]">
+              <th className="lg:sticky lg:left-[290px] lg:z-40 bg-slate-900 px-2.5 sm:px-3 py-3 text-left font-bold border-b border-r-2 border-slate-600 min-w-[155px] lg:w-[230px] lg:min-w-[230px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.25)]">
                 शिक्षकाचे नाव
               </th>
-              {SOCIETIES.map((soc) => (
+              {effectiveSocieties.map((soc) => (
                 <th
                   key={soc.id}
                   className="px-2.5 py-2.5 text-right font-semibold border-b border-r border-slate-700 min-w-[116px] leading-snug"
@@ -406,19 +422,19 @@ export function TallySheetTable({
                 if (row.kind === 'kendra_header') {
                   return (
                     <tr key={row.id} className="bg-indigo-50 border-y border-indigo-200">
-                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2 font-bold text-indigo-900 border-r border-indigo-200">
+                      <td className="lg:sticky lg:left-0 lg:z-10 bg-indigo-50 px-3 py-2 font-bold text-indigo-900 border-r border-indigo-200">
                         {row.serialNo}
                       </td>
                       <td
                         colSpan={2}
-                        className="sticky left-[60px] z-10 bg-indigo-50 px-3 py-2 font-extrabold text-indigo-900 tracking-wide border-r-2 border-indigo-200 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]"
+                        className="lg:sticky lg:left-[60px] lg:z-10 bg-indigo-50 px-3 py-2 font-extrabold text-indigo-900 tracking-wide border-r-2 border-indigo-200 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]"
                       >
                         केंद्र: {row.schoolOrKendra}
                       </td>
                       <td colSpan={13} className="px-3 py-2 text-xs text-indigo-700 font-medium">
                         <div className="flex items-center justify-between gap-2">
                           <span>{row.schoolOrKendra} केंद्रातील शाळा व शिक्षकांची यादी</span>
-                          {canFullEdit && onAddRowInKendra && (
+                          {onAddRowInKendra && (
                             <button
                               type="button"
                               onClick={() => onAddRowInKendra(row.kendra || row.schoolOrKendra)}
@@ -458,16 +474,16 @@ export function TallySheetTable({
 
                   return (
                     <tr key={row.id} className={bgClass}>
-                      <td className={`sticky left-0 z-10 ${stickyBg} px-3 py-2.5 text-center border-r border-slate-300/40 tabular-nums`}>
+                      <td className={`lg:sticky lg:left-0 lg:z-10 ${stickyBg} px-3 py-2.5 text-center border-r border-slate-300/40 tabular-nums`}>
                         {row.serialNo}
                       </td>
-                      <td className={`sticky left-[60px] z-10 ${stickyBg} px-3 py-2.5 border-r border-slate-300/40`}>
+                      <td className={`lg:sticky lg:left-[60px] lg:z-10 ${stickyBg} px-3 py-2.5 border-r border-slate-300/40`}>
                         {row.kind === 'kendra_break' ? null : (
                           <span>{row.schoolOrKendra}</span>
                         )}
                       </td>
                       <td
-                        className={`sticky left-[290px] z-10 ${stickyBg} px-3 py-2.5 border-r-2 border-slate-300/60 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)]`}
+                        className={`lg:sticky lg:left-[290px] lg:z-10 ${stickyBg} px-3 py-2.5 border-r-2 border-slate-300/60 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)]`}
                       >
                         {row.kind === 'kendra_break'
                           ? `${row.kendra} एकूण`
@@ -531,67 +547,50 @@ export function TallySheetTable({
                         : 'bg-white hover:bg-slate-50'
                     }`}
                   >
-                    <td className={`sticky left-0 z-10 ${teacherStickyBg} transition-colors p-1 text-center font-medium text-slate-600 border-r border-slate-200 tabular-nums`}>
-                      {canFullEdit ? (
-                        <input
-                          type="text"
-                          value={row.serialNo}
-                          onChange={(e) =>
-                            onUpdateRowFields?.(row.id, { serialNo: e.target.value })
-                          }
-                          placeholder="अ नं"
-                          className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs tabular-nums"
-                        />
-                      ) : (
-                        <span className="px-2 py-1 block">{row.serialNo || '—'}</span>
-                      )}
+                    <td className={`lg:sticky lg:left-0 lg:z-10 ${teacherStickyBg} transition-colors p-1 text-center font-medium text-slate-600 border-r border-slate-200 tabular-nums`}>
+                      <input
+                        type="text"
+                        value={row.serialNo}
+                        onChange={(e) =>
+                          onUpdateRowFields?.(row.id, { serialNo: e.target.value })
+                        }
+                        placeholder="अ नं"
+                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs tabular-nums"
+                      />
                     </td>
                     <td
-                      className={`sticky left-[60px] z-10 ${teacherStickyBg} transition-colors p-1 text-slate-700 border-r border-slate-200 max-w-[230px]`}
+                      className={`lg:sticky lg:left-[60px] lg:z-10 ${teacherStickyBg} transition-colors p-1 text-slate-700 border-r border-slate-200 max-w-[230px]`}
                       title={row.schoolOrKendra}
                     >
-                      {canFullEdit ? (
-                        <input
-                          type="text"
-                          value={row.schoolOrKendra}
-                          onChange={(e) =>
-                            onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
-                          }
-                          placeholder="शाळेचे नाव भरा..."
-                          className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs text-slate-800"
-                        />
-                      ) : (
-                        <span className="px-2 py-1 block truncate">{row.schoolOrKendra || '—'}</span>
-                      )}
+                      <input
+                        type="text"
+                        value={row.schoolOrKendra}
+                        onChange={(e) =>
+                          onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
+                        }
+                        placeholder="शाळेचे नाव भरा..."
+                        className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs text-slate-800"
+                      />
                     </td>
                     <td
-                      className={`sticky left-[290px] z-10 ${teacherStickyBg} transition-colors p-1 font-semibold text-slate-900 border-r-2 border-slate-200 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
+                      className={`lg:sticky lg:left-[290px] lg:z-10 ${teacherStickyBg} transition-colors p-1 font-semibold text-slate-900 border-r-2 border-slate-200 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
                     >
-                      {canFullEdit ? (
-                        <input
-                          type="text"
-                          value={row.teacherName}
-                          onChange={(e) =>
-                            onUpdateRowFields?.(row.id, { teacherName: e.target.value })
-                          }
-                          placeholder="शिक्षकाचे नाव भरा..."
-                          className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-900"
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onEditRowModal(row)}
-                          className="text-left px-2 py-1 hover:text-indigo-700 hover:underline cursor-pointer truncate max-w-[205px] block"
-                          title="कपात रक्कम संपादित करा"
-                        >
-                          {row.teacherName || '—'}
-                        </button>
-                      )}
+                      <input
+                        type="text"
+                        value={row.teacherName}
+                        onChange={(e) =>
+                          onUpdateRowFields?.(row.id, { teacherName: e.target.value })
+                        }
+                        placeholder="शिक्षकाचे नाव भरा..."
+                        className="w-full px-2 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-900"
+                      />
                     </td>
 
-                    {row.deductions.map((val, socIdx) => (
+                    {SOCIETIES.map((soc, socIdx) => {
+                      const val = row.deductions?.[socIdx] ?? 0;
+                      return (
                       <td
-                        key={socIdx}
+                        key={soc.id}
                         className="p-1 border-r border-slate-200/80 text-right"
                       >
                         <input
@@ -612,7 +611,8 @@ export function TallySheetTable({
                           }`}
                         />
                       </td>
-                    ))}
+                      );
+                    })}
 
                     <td className="px-3 py-2 text-right font-bold text-slate-900 bg-indigo-50/30 border-r border-slate-200 tabular-nums">
                       {formatNumberIN(rowSum)}
@@ -634,15 +634,9 @@ export function TallySheetTable({
 
                     <td
                       className="px-3 py-2 text-right font-bold text-amber-900 bg-amber-50/40 border-r border-slate-200 tabular-nums"
-                      title={
-                        !row.id.startsWith('row-custom-')
-                          ? 'Excel मधून आलेली रक्कम लॉक आहे (बदलता येत नाही)'
-                          : !canFullEdit
-                            ? 'फक्त रक्कम बदलता येईल (अ‍ॅडमिन परवानगीशिवाय अपेक्षित रक्कम बदलता येत नाही)'
-                            : undefined
-                      }
+                      title={!isAdmin ? 'ही रक्कम फक्त अ‍ॅडमिन बदलू शकतो' : undefined}
                     >
-                      {!row.id.startsWith('row-custom-') || !canFullEdit ? (
+                      {!isAdmin ? (
                         <span className="select-none">{formatNumberIN(row.expectedTotal)}</span>
                       ) : (
                         <input
@@ -706,13 +700,13 @@ export function TallySheetTable({
           {visibleSummary.teacherCount > 0 && isFiltered && (
             <tfoot className="sticky bottom-0 z-20 bg-slate-900 text-white font-bold shadow-[0_-4px_12px_rgba(0,0,0,0.12)]">
               <tr>
-                <td className="sticky left-0 z-30 bg-slate-900 px-3 py-3 text-center border-r border-slate-700">
+                <td className="lg:sticky lg:left-0 lg:z-30 bg-slate-900 px-3 py-3 text-center border-r border-slate-700">
                   Σ
                 </td>
-                <td className="sticky left-[60px] z-30 bg-slate-900 px-3 py-3 border-r border-slate-700">
+                <td className="lg:sticky lg:left-[60px] lg:z-30 bg-slate-900 px-3 py-3 border-r border-slate-700">
                   फिल्टर केलेली एकूण बेरीज
                 </td>
-                <td className="sticky left-[290px] z-30 bg-slate-900 px-3 py-3 border-r-2 border-slate-700">
+                <td className="lg:sticky lg:left-[290px] lg:z-30 bg-slate-900 px-3 py-3 border-r-2 border-slate-700">
                   {visibleSummary.teacherCount} शिक्षक
                 </td>
                 {visibleSummary.societyTotals.map((val, i) => (

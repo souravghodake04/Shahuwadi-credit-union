@@ -26,6 +26,7 @@ interface OtherDeductionModalProps {
   isNew?: boolean;
   defaultSerialNo?: string;
   expectedColumnTitle?: string;
+  societyNames?: string[];
   onClose: () => void;
   onSave: (data: {
     serialNo: string;
@@ -37,6 +38,7 @@ interface OtherDeductionModalProps {
   }) => void;
   onDelete?: (rowId: string) => void;
   canFullEdit?: boolean;
+  isAdmin?: boolean;
 }
 
 export function OtherDeductionModal({
@@ -44,10 +46,12 @@ export function OtherDeductionModal({
   isNew = false,
   defaultSerialNo = '',
   expectedColumnTitle = 'संस्था कपात जून 2025 खालील प्रमाणे आहे',
+  societyNames,
   onClose,
   onSave,
   onDelete,
   canFullEdit = true,
+  isAdmin = true,
 }: OtherDeductionModalProps) {
   const [serialNo, setSerialNo] = useState(row?.serialNo ?? defaultSerialNo);
   const [schoolName, setSchoolName] = useState(row?.schoolName ?? '');
@@ -130,11 +134,10 @@ export function OtherDeductionModal({
               </label>
               <input
                 type="text"
-                disabled={!canFullEdit}
                 value={serialNo}
                 onChange={(e) => setSerialNo(e.target.value)}
                 placeholder="1"
-                className="w-full px-3 py-2 text-sm font-semibold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums disabled:bg-slate-100 disabled:text-slate-600"
+                className="w-full px-3 py-2 text-sm font-semibold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums"
               />
             </div>
             <div className="sm:col-span-5">
@@ -145,11 +148,10 @@ export function OtherDeductionModal({
               <input
                 type="text"
                 required
-                disabled={!canFullEdit}
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
                 placeholder="शाळेचे नाव भरा"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-600"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             <div className="sm:col-span-5">
@@ -160,11 +162,10 @@ export function OtherDeductionModal({
               <input
                 type="text"
                 required
-                disabled={!canFullEdit}
                 value={teacherName}
                 onChange={(e) => setTeacherName(e.target.value)}
                 placeholder="शिक्षकाचे पूर्ण नाव"
-                className="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-100 disabled:text-slate-600"
+                className="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
           </div>
@@ -182,7 +183,14 @@ export function OtherDeductionModal({
                 <p className="text-[11px] font-semibold text-slate-500">
                   {expectedColumnTitle}
                 </p>
-                {canFullEdit ? (
+                {!isAdmin ? (
+                  <p
+                    className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums select-none"
+                    title="ही रक्कम फक्त अ‍ॅडमिन बदलू शकतो"
+                  >
+                    {formatINR(expectedTotal)}
+                  </p>
+                ) : (
                   <input
                     type="number"
                     min={0}
@@ -198,10 +206,6 @@ export function OtherDeductionModal({
                     placeholder="0"
                     className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
-                ) : (
-                  <p className="mt-1 text-xl font-extrabold text-slate-900 tabular-nums">
-                    {formatINR(expectedTotal)}
-                  </p>
                 )}
               </div>
               <div>
@@ -264,7 +268,9 @@ export function OtherDeductionModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {SOCIETIES.map((soc, idx) => (
+              {SOCIETIES.map((soc, idx) => {
+                const socName = societyNames?.[idx]?.trim() || soc.name;
+                return (
                 <div
                   key={soc.id}
                   className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-indigo-300 transition-colors"
@@ -277,9 +283,9 @@ export function OtherDeductionModal({
                       />
                       <label
                         className="text-xs font-semibold text-slate-700 truncate"
-                        title={soc.name}
+                        title={socName}
                       >
-                        {soc.name}
+                        {socName}
                       </label>
                     </div>
                   </div>
@@ -316,7 +322,8 @@ export function OtherDeductionModal({
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

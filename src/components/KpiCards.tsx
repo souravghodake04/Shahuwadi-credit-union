@@ -39,7 +39,7 @@ export function KpiCards({
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               एकूण शिक्षक (Teachers)
             </p>
-            <p className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
+            <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
               {formatNumberIN(totalTeachers)}
             </p>
           </div>
@@ -66,7 +66,7 @@ export function KpiCards({
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               अपेक्षित संस्था कपात ({monthLabel})
             </p>
-            <p className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
+            <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
               {formatINR(totalExpected)}
             </p>
           </div>
@@ -87,7 +87,7 @@ export function KpiCards({
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               नोंदवलेली एकूण कपात (एकूण)
             </p>
-            <p className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">
+            <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums">
               {formatINR(totalEntered)}
             </p>
           </div>

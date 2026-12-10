@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Landmark,
   Users,
@@ -6,6 +6,10 @@ import {
   ChevronUp,
   FileSpreadsheet,
   FileText,
+  Pencil,
+  Check,
+  X,
+  Search,
 } from 'lucide-react';
 import type { PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
@@ -18,30 +22,50 @@ import { formatINR, formatNumberIN } from '../utils/formatters';
 
 interface SocietySummaryViewProps {
   rows: PatsansthaRow[];
+  societyNames?: string[];
   sheetTitle: string;
   monthYearLabel?: string;
   onEditRowModal: (row: PatsansthaRow) => void;
+  onUpdateCell?: (rowId: string, societyIndex: number, value: number) => void;
+  onUpdateTeacherName?: (rowId: string, teacherName: string) => void;
+  onUpdateSocietyName?: (index: number, name: string) => void;
   onNotify?: (text: string) => void;
 }
 
 export function SocietySummaryView({
   rows,
+  societyNames,
   sheetTitle,
   monthYearLabel = 'जून २०२५',
   onEditRowModal,
+  onUpdateCell,
+  onUpdateTeacherName,
+  onUpdateSocietyName,
   onNotify,
 }: SocietySummaryViewProps) {
   // Default-expand societies that already have entered amounts so amounts are visible immediately
   const [collapsedMap, setCollapsedMap] = useState<Record<number, boolean>>({});
+  const [editingSocIndex, setEditingSocIndex] = useState<number | null>(null);
+  const [editingSocValue, setEditingSocValue] = useState('');
+  const [tableSearch, setTableSearch] = useState('');
+
+  const effectiveSocieties = useMemo(
+    () =>
+      SOCIETIES.map((soc, idx) => ({
+        ...soc,
+        name: societyNames?.[idx]?.trim() || soc.name,
+      })),
+    [societyNames]
+  );
 
   const teacherRows = rows.filter((r) => r.kind === 'teacher');
 
-  const stats = SOCIETIES.map((soc) => {
+  const stats = effectiveSocieties.map((soc) => {
     const contributors = teacherRows
-      .filter((r) => r.deductions[soc.index] > 0)
+      .filter((r) => (r.deductions[soc.index] ?? 0) > 0)
       .map((r) => ({
         row: r,
-        amount: r.deductions[soc.index],
+        amount: r.deductions[soc.index] ?? 0,
       }));
 
     const total = contributors.reduce((acc, c) => acc + c.amount, 0);
@@ -53,9 +77,20 @@ export function SocietySummaryView({
     };
   });
 
-  const enteredTeachers = teacherRows.filter(
-    (r) => sumDeductions(r.deductions, r.customDeductions) > 0
-  );
+  const enteredTeachers = useMemo(() => {
+    const base = teacherRows.filter(
+      (r) => sumDeductions(r.deductions, r.customDeductions) > 0
+    );
+    const q = tableSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (r) =>
+        r.teacherName.toLowerCase().includes(q) ||
+        r.kendra.toLowerCase().includes(q) ||
+        r.schoolOrKendra.toLowerCase().includes(q) ||
+        r.serialNo.toLowerCase().includes(q)
+    );
+  }, [teacherRows, tableSearch]);
   const grandEntered = stats.reduce((acc, s) => acc + s.total, 0);
 
   const toggleCard = (socIndex: number, hasContributors: boolean) => {
@@ -67,7 +102,7 @@ export function SocietySummaryView({
   };
 
   const handleDownloadAllTotalsPdf = () => {
-    exportAllSocietiesTotalsPdf(rows, sheetTitle, monthYearLabel);
+    exportAllSocietiesTotalsPdf(rows, sheetTitle, monthYearLabel, societyNames);
     onNotify?.('सर्व ९ पतसंस्था एकूण रक्कम PDF तयार झाली!');
   };
 
@@ -139,10 +174,75 @@ export function SocietySummaryView({
                       >
                         <Landmark className="w-4 h-4" />
                       </div>
-                      <div className="min-w-0">
-                        <h3 className="font-bold text-slate-900 text-sm leading-snug">
-                          {item.society.name}
-                        </h3>
+                      <div className="min-w-0 flex-1">
+                        {editingSocIndex === item.society.index ? (
+                          <div
+                            className="flex items-center gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="text"
+                              autoFocus
+                              value={editingSocValue}
+                              onChange={(e) => setEditingSocValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  const nextName = editingSocValue.trim();
+                                  if (nextName) {
+                                    onUpdateSocietyName?.(item.society.index, nextName);
+                                  }
+                                  setEditingSocIndex(null);
+                                } else if (e.key === 'Escape') {
+                                  setEditingSocIndex(null);
+                                }
+                              }}
+                              className="w-full px-2 py-1 text-xs font-bold text-slate-900 bg-slate-50 border border-blue-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const nextName = editingSocValue.trim();
+                                if (nextName) {
+                                  onUpdateSocietyName?.(item.society.index, nextName);
+                                }
+                                setEditingSocIndex(null);
+                              }}
+                              className="p-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shrink-0"
+                              title="सेव्ह करा"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingSocIndex(null)}
+                              className="p-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer shrink-0"
+                              title="रद्द करा"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="font-bold text-slate-900 text-sm leading-snug truncate">
+                              {item.society.name}
+                            </h3>
+                            {onUpdateSocietyName && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingSocIndex(item.society.index);
+                                  setEditingSocValue(item.society.name);
+                                }}
+                                className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer shrink-0"
+                                title="पतसंस्थेचे नाव बदला"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <p className="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1">
                           <Users className="w-3 h-3" /> {item.memberCount} सभासद शिक्षक
                         </p>
@@ -236,18 +336,30 @@ export function SocietySummaryView({
         </div>
       </div>
 
-      {/* Already Entered Deductions Overview Table */}
+      {/* Already Entered Deductions Overview Table (Editable by Name & Cell) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
+            <FileSpreadsheet className="w-4 h-4 text-indigo-600 shrink-0" />
             <h3 className="font-bold text-slate-900 text-sm">
-              आधीच नोंदवलेल्या रकमांचा तपशील (Already Entered Amounts — {enteredTeachers.length} शिक्षक)
+              आधीच नोंदवलेल्या रकमांचा तपशील ({enteredTeachers.length} शिक्षक)
             </h3>
           </div>
-          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg tabular-nums">
-            एकूण नोंदवलेली रक्कम: {formatINR(grandEntered)}
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                placeholder="शिक्षकाचे नाव किंवा केंद्र शोधा..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+              />
+            </div>
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg tabular-nums">
+              एकूण नोंदवलेली रक्कम: {formatINR(grandEntered)}
+            </span>
+          </div>
         </div>
 
         <div className="tally-scroll overflow-x-auto">
@@ -256,26 +368,27 @@ export function SocietySummaryView({
               <tr className="bg-slate-900 text-white">
                 <th className="px-3 py-2.5 text-center font-bold border-r border-slate-700">अ नं</th>
                 <th className="px-3 py-2.5 text-left font-bold border-r border-slate-700">केंद्र</th>
-                <th className="px-3 py-2.5 text-left font-bold border-r border-slate-700">शिक्षकाचे नाव</th>
-                {SOCIETIES.map((soc) => (
+                <th className="px-3 py-2.5 text-left font-bold border-r border-slate-700 min-w-[180px]">शिक्षकाचे नाव</th>
+                {effectiveSocieties.map((soc) => (
                   <th
                     key={soc.id}
-                    className="px-2.5 py-2.5 text-right font-semibold border-r border-slate-700 min-w-[100px]"
+                    className="px-2.5 py-2.5 text-right font-semibold border-r border-slate-700 min-w-[110px]"
                     title={soc.name}
                   >
-                    {soc.shortName}
+                    {soc.name}
                   </th>
                 ))}
                 <th className="px-3 py-2.5 text-right font-bold border-r border-slate-700 bg-indigo-950">
                   एकूण नोंदवलेली
                 </th>
-                <th className="px-3 py-2.5 text-right font-bold bg-amber-950">अपेक्षित कपात</th>
+                <th className="px-3 py-2.5 text-right font-bold border-r border-slate-700 bg-amber-950">अपेक्षित कपात</th>
+                <th className="px-2.5 py-2.5 text-center font-bold bg-slate-900">संपादन</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {enteredTeachers.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-8 text-center text-slate-500">
+                  <td colSpan={15} className="py-8 text-center text-slate-500">
                     अद्याप कोणत्याही शिक्षकाची पतसंस्था कपात रक्कम नोंदवलेली नाही.
                   </td>
                 </tr>
@@ -285,8 +398,7 @@ export function SocietySummaryView({
                   return (
                     <tr
                       key={r.id}
-                      onClick={() => onEditRowModal(r)}
-                      className="hover:bg-indigo-50/50 cursor-pointer transition-colors"
+                      className="hover:bg-indigo-50/40 transition-colors"
                     >
                       <td className="px-3 py-2 text-center text-slate-500 border-r border-slate-200 tabular-nums">
                         {r.serialNo || '—'}
@@ -294,24 +406,71 @@ export function SocietySummaryView({
                       <td className="px-3 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap">
                         {r.kendra}
                       </td>
-                      <td className="px-3 py-2 font-bold text-indigo-700 border-r border-slate-200 whitespace-nowrap">
-                        {r.teacherName}
+                      <td className="p-1 border-r border-slate-200">
+                        {onUpdateTeacherName ? (
+                          <input
+                            type="text"
+                            value={r.teacherName}
+                            onChange={(e) => onUpdateTeacherName(r.id, e.target.value)}
+                            className="w-full px-2 py-1 rounded-md font-bold text-indigo-800 bg-transparent hover:bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs"
+                          />
+                        ) : (
+                          <span className="px-2 py-1 font-bold text-indigo-700 whitespace-nowrap block">
+                            {r.teacherName}
+                          </span>
+                        )}
                       </td>
-                      {r.deductions.map((val, idx) => (
-                        <td
-                          key={idx}
-                          className={`px-2.5 py-2 text-right tabular-nums border-r border-slate-200 ${
-                            val > 0 ? 'font-bold text-slate-900 bg-emerald-50/40' : 'text-slate-300'
-                          }`}
-                        >
-                          {val > 0 ? formatNumberIN(val) : '—'}
-                        </td>
-                      ))}
+                      {effectiveSocieties.map((soc, idx) => {
+                        const val = r.deductions[idx] ?? 0;
+                        return (
+                          <td
+                            key={soc.id}
+                            className={`p-1 text-right tabular-nums border-r border-slate-200 ${
+                              val > 0 ? 'bg-emerald-50/40' : ''
+                            }`}
+                          >
+                            {onUpdateCell ? (
+                              <input
+                                type="number"
+                                min={0}
+                                step={50}
+                                value={val === 0 ? '' : val}
+                                onWheel={(e) => e.currentTarget.blur()}
+                                onChange={(e) => {
+                                  const rawVal = e.target.value;
+                                  const num = rawVal === '' ? 0 : Math.max(0, Number(rawVal) || 0);
+                                  onUpdateCell(r.id, idx, num);
+                                }}
+                                placeholder="0"
+                                className={`w-full text-right px-2 py-1 rounded-md tabular-nums text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white ${
+                                  val > 0
+                                    ? 'font-bold text-slate-900 bg-transparent'
+                                    : 'text-slate-400 bg-transparent hover:bg-slate-100/60'
+                                }`}
+                              />
+                            ) : (
+                              <span className={val > 0 ? 'font-bold text-slate-900' : 'text-slate-300'}>
+                                {val > 0 ? formatNumberIN(val) : '—'}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
                       <td className="px-3 py-2 text-right font-extrabold text-emerald-700 border-r border-slate-200 tabular-nums">
                         {formatNumberIN(total)}
                       </td>
-                      <td className="px-3 py-2 text-right font-bold text-slate-900 tabular-nums">
+                      <td className="px-3 py-2 text-right font-bold text-slate-900 border-r border-slate-200 tabular-nums">
                         {formatNumberIN(r.expectedTotal)}
+                      </td>
+                      <td className="px-2 py-1.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => onEditRowModal(r)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+                          title="पूर्ण तपशील संपादित करा"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   );

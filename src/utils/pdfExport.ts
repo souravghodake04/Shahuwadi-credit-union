@@ -330,7 +330,8 @@ async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void>
 export function exportAllSocietiesTotalsPdf(
   rows: PatsansthaRow[],
   _sheetTitle = 'शाहूवाडी पतसंस्था कपात',
-  monthYearLabel = 'जून २०२५'
+  monthYearLabel = 'जून २०२५',
+  societyNames?: string[]
 ) {
   const mainTitle = 'शाहूवाडी पतसंस्था कपात';
   const teacherRows = rows.filter((r) => r.kind === 'teacher');
@@ -342,7 +343,7 @@ export function exportAllSocietiesTotalsPdf(
     );
     return {
       serial: idx + 1,
-      name: soc.name,
+      name: societyNames?.[idx]?.trim() || soc.name,
       memberCount: members.length,
       total,
     };

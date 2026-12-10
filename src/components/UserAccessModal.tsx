@@ -191,7 +191,7 @@ export function UserAccessModal({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="नाव, ईमेल किंवा युजरनेम शोधा..."
-                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-56"
+                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-full sm:w-56"
                 />
               </div>
 
