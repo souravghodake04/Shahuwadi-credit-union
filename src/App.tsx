@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FileSpreadsheet,
   Upload,
   Download,
   RotateCcw,
@@ -46,7 +45,7 @@ import * as XLSX from 'xlsx';
 import { exportToXlsx } from './utils/excelExport';
 import { KpiCards } from './components/KpiCards';
 import { TallySheetTable } from './components/TallySheetTable';
-import { KendraSummaryView } from './components/KendraSummaryView';
+import { KendraSummaryView, DEFAULT_KENDRAS } from './components/KendraSummaryView';
 import { SocietySummaryView } from './components/SocietySummaryView';
 import { OtherDeductionsTable } from './components/OtherDeductionsTable';
 import { MonthlySummaryView } from './components/MonthlySummaryView';
@@ -967,6 +966,9 @@ export function App() {
   const activeExpectedTitle = `संस्था कपात ${activeMonthName} ${activeYear} खालील प्रमाणे आहे`;
 
   const societyCountMr = toMarathiDigits(SOCIETIES.length + extraSocieties.length);
+  const kendraCountMr = toMarathiDigits(
+    new Set([...DEFAULT_KENDRAS, ...stats.kendras]).size
+  );
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
@@ -978,8 +980,12 @@ export function App() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             {/* Title & Logo */}
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/20 shrink-0">
-                <FileSpreadsheet className="w-6 h-6 text-white" />
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 shrink-0 bg-white">
+                <img
+                  src="/shahu-maharaj-logo.jpg"
+                  alt="राजर्षी शाहू महाराज"
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -1065,17 +1071,6 @@ export function App() {
                 <Download className="w-3.5 h-3.5" />
                 Excel डाउनलोड ({activeMonthName} {toMarathiDigits(activeYear)})
               </button>
-
-              {canFullEdit && (
-                <button
-                  type="button"
-                  onClick={() => setIsAddingNew(true)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  नवीन शिक्षक
-                </button>
-              )}
 
               {canFullEdit && (dataState.isModified || dataState.rows.length > 0) && (
                 <button
@@ -1198,7 +1193,7 @@ export function App() {
               }`}
             >
               <LayoutGrid className="w-4 h-4 shrink-0" />
-              केंद्रनिहाय सारांश ({stats.totalKendras})
+              केंद्रनिहाय सारांश ({kendraCountMr})
             </button>
             <div className="relative w-full lg:w-auto" ref={societyMenuRef}>
               <div

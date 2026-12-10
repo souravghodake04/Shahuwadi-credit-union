@@ -4,6 +4,28 @@ import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
 import { formatINR, formatNumberIN } from '../utils/formatters';
 
+export const DEFAULT_KENDRAS = [
+  'SHIVARE MANGAON',
+  'BAMBAVADE',
+  'SHITTUR MALKAPUR',
+  'SARUD',
+  'SHITTUR WARUN',
+  'PARALE NINAI',
+  'SONURLE',
+  'SHAHUWADI',
+  'MAAN',
+  'PANUNDRE',
+  'VIRALE',
+  'WARUL',
+  'PISHAVI',
+  'UDGIRI',
+  'BHEDASGAON',
+  'MALKAPUR',
+  'AMBA',
+  'KADAVE',
+  'SHIRALE MALKAPUR',
+] as const;
+
 interface KendraSummaryViewProps {
   rows: PatsansthaRow[];
   societyNames?: string[];
@@ -33,14 +55,15 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
   const visibleSocieties = effectiveSocieties.filter((s) => !hiddenSocieties?.[s.index]);
   const map = new Map<string, { schools: Set<string>; stat: KendraStat }>();
 
-  for (const row of rows) {
-    if (row.kind !== 'teacher') continue;
-    let entry = map.get(row.kendra);
+  const ensureKendra = (kendraName: string) => {
+    const key = kendraName.trim();
+    if (!key) return null;
+    let entry = map.get(key);
     if (!entry) {
       entry = {
         schools: new Set(),
         stat: {
-          kendra: row.kendra,
+          kendra: key,
           teacherCount: 0,
           schoolCount: 0,
           matchedCount: 0,
@@ -49,8 +72,23 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
           societyTotals: new Array(effectiveSocieties.length).fill(0),
         },
       };
-      map.set(row.kendra, entry);
+      map.set(key, entry);
     }
+    return entry;
+  };
+
+  for (const k of DEFAULT_KENDRAS) {
+    ensureKendra(k);
+  }
+
+  for (const row of rows) {
+    if (row.kind === 'kendra_header' && row.kendra) {
+      ensureKendra(row.kendra);
+      continue;
+    }
+    if (row.kind !== 'teacher') continue;
+    const entry = ensureKendra(row.kendra);
+    if (!entry) continue;
 
     entry.schools.add(row.schoolOrKendra);
     entry.stat.teacherCount++;
@@ -60,7 +98,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
     entry.stat.enteredTotal += rowSum;
     row.deductions.forEach((v, idx) => {
       if (idx < effectiveSocieties.length) {
-        entry!.stat.societyTotals[idx] += v;
+        entry.stat.societyTotals[idx] += v;
       }
     });
   }
@@ -76,7 +114,8 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {kendraStats.map((k) => {
           const pct = k.expectedTotal > 0 ? Math.min(100, (k.enteredTotal / k.expectedTotal) * 100) : 0;
-          const isFullyMatched = k.enteredTotal === k.expectedTotal && k.matchedCount === k.teacherCount;
+          const isEmpty = k.teacherCount === 0;
+          const isFullyMatched = !isEmpty && k.enteredTotal === k.expectedTotal && k.matchedCount === k.teacherCount;
           const diff = k.expectedTotal - k.enteredTotal;
 
           return (
@@ -102,12 +141,16 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
                   </div>
                   <span
                     className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      isFullyMatched
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-amber-100 text-amber-800'
+                      isEmpty
+                        ? 'bg-slate-100 text-slate-500'
+                        : isFullyMatched
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-800'
                     }`}
                   >
-                    {isFullyMatched ? (
+                    {isEmpty ? (
+                      'नोंद नाही'
+                    ) : isFullyMatched ? (
                       <>
                         <CheckCircle2 className="w-3 h-3" /> पूर्ण
                       </>

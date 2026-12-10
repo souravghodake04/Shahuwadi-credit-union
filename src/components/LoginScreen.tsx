@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  FileSpreadsheet,
   User,
   Lock,
   Eye,
@@ -303,8 +302,12 @@ export function LoginScreen({
       <div className="relative w-full max-w-[410px] animate-fade-slide-up">
         {/* Clean Brand Header */}
         <div className="text-center mb-6">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-600/30 ring-1 ring-white/20 mb-3">
-            <FileSpreadsheet className="w-7 h-7 text-white" />
+          <div className="w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-lg shadow-amber-500/25 ring-2 ring-amber-400/50 mb-3 bg-white">
+            <img
+              src="/shahu-maharaj-logo.jpg"
+              alt="राजर्षी शाहू महाराज"
+              className="w-full h-full object-cover object-top"
+            />
           </div>
           <h1 className="font-brand text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent">
             शाहूवाडी पतसंस्था कपात
