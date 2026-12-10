@@ -38,6 +38,7 @@ import {
   type OtherDeductionRow,
   type PatsansthaRow,
   type SheetMetadata,
+  type SocietyDef,
 } from './types/patsanstha';
 import { parseRowsFromMatrix, sumDeductions } from './utils/csvParser';
 import { toMarathiDigits } from './utils/formatters';
@@ -165,6 +166,9 @@ function getInitialActiveMonth(): MonthId {
 }
 
 const SOCIETY_NAMES_STORAGE_KEY = 'patsanstha_society_names_v1';
+const EXTRA_SOCIETIES_STORAGE_KEY = 'patsanstha_extra_societies_v1';
+const HIDDEN_SOCIETIES_STORAGE_KEY = 'patsanstha_hidden_societies_v1';
+const EXTRA_SOCIETY_COLORS = ['#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 
 export function App() {
   const [users, setUsers] = useState<AppUser[]>(() => loadStoredUsers());
@@ -189,6 +193,77 @@ export function App() {
     return defaults;
   });
 
+  const [extraSocieties, setExtraSocieties] = useState<SocietyDef[]>(() => {
+    try {
+      const raw = localStorage.getItem(EXTRA_SOCIETIES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        EXTRA_SOCIETIES_STORAGE_KEY,
+        JSON.stringify(extraSocieties)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [extraSocieties]);
+
+  const [hiddenSocieties, setHiddenSocieties] = useState<boolean[]>(() => {
+    const defaults = new Array(SOCIETIES.length).fill(false);
+    try {
+      const raw = localStorage.getItem(HIDDEN_SOCIETIES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length >= defaults.length) {
+          return parsed.map((val) => Boolean(val));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return defaults;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        HIDDEN_SOCIETIES_STORAGE_KEY,
+        JSON.stringify(hiddenSocieties)
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [hiddenSocieties]);
+
+  const handleToggleHideSociety = (index: number) => {
+    setHiddenSocieties((prev) => {
+      const next = [...prev];
+      while (next.length <= index) next.push(false);
+      next[index] = !next[index];
+      const socName =
+        index < SOCIETIES.length
+          ? societyNames[index] || SOCIETIES[index]?.name
+          : extraSocieties[index - SOCIETIES.length]?.name || 'पतसंस्था';
+      showToast(
+        next[index]
+          ? `"${socName}" मुख्य स्क्रीनवरून लपवली!`
+          : `"${socName}" पुन्हा मुख्य स्क्रीनवर दाखवली!`
+      );
+      return next;
+    });
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -203,10 +278,40 @@ export function App() {
   const handleUpdateSocietyName = (index: number, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    setSocietyNames((prev) =>
-      prev.map((curr, idx) => (idx === index ? trimmed : curr))
-    );
+    if (index < SOCIETIES.length) {
+      setSocietyNames((prev) =>
+        prev.map((curr, idx) => (idx === index ? trimmed : curr))
+      );
+    } else {
+      setExtraSocieties((prev) =>
+        prev.map((soc) =>
+          soc.index === index
+            ? { ...soc, name: trimmed, shortName: trimmed }
+            : soc
+        )
+      );
+    }
     showToast('पतसंस्थेचे नाव अद्ययावत केले!');
+  };
+
+  const handleAddSociety = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setExtraSocieties((prev) => {
+      const nextIndex = SOCIETIES.length + prev.length;
+      const color = EXTRA_SOCIETY_COLORS[prev.length % EXTRA_SOCIETY_COLORS.length];
+      return [
+        ...prev,
+        {
+          id: `extra_${Date.now()}`,
+          index: nextIndex,
+          name: trimmed,
+          shortName: trimmed,
+          color,
+        },
+      ];
+    });
+    showToast(`"${trimmed}" पतसंस्था जोडली!`);
   };
 
   useEffect(() => {
@@ -310,7 +415,7 @@ export function App() {
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
-    return () => {
+  return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
@@ -359,7 +464,7 @@ export function App() {
         });
       });
 
-    return () => {
+  return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -397,7 +502,7 @@ export function App() {
         });
     }, 600);
 
-    return () => window.clearTimeout(timer);
+  return () => window.clearTimeout(timer);
   }, [monthsData, activeMonth, activeYear]);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
@@ -430,7 +535,7 @@ export function App() {
       }
       if (r.kind === 'teacher') {
         schoolSet.add(r.schoolOrKendra);
-        const rowSum = sumDeductions(r.deductions, r.customDeductions);
+        const rowSum = sumDeductions(r.deductions, r.customDeductions, hiddenSocieties);
         totalExpected += r.expectedTotal;
         totalEntered += rowSum;
         if (rowSum === r.expectedTotal) matchedCount++;
@@ -448,7 +553,7 @@ export function App() {
       matchedCount,
       mismatchedCount,
     };
-  }, [dataState.rows]);
+  }, [dataState.rows, hiddenSocieties]);
 
   const handleAddKendra = (kendraName: string) => {
     const formatted = kendraName.trim().toUpperCase();
@@ -584,6 +689,9 @@ export function App() {
       rows: prev.rows.map((r) => {
         if (r.id !== rowId) return r;
         const nextDeductions = [...r.deductions];
+        while (nextDeductions.length <= societyIndex) {
+          nextDeductions.push(0);
+        }
         nextDeductions[societyIndex] = value;
         updatedRow = { ...r, deductions: nextDeductions };
         return updatedRow;
@@ -834,7 +942,7 @@ export function App() {
   }, [users, session]);
 
   if (!session) {
-    return (
+  return (
       <LoginScreen
         users={users}
         onLogin={(nextSession) => {
@@ -857,6 +965,8 @@ export function App() {
     MONTHS.find((m) => m.id === activeMonth)?.nameMr ?? 'जून';
   const activeMonthYearLabel = `${activeMonthName} ${toMarathiDigits(activeYear)}`;
   const activeExpectedTitle = `संस्था कपात ${activeMonthName} ${activeYear} खालील प्रमाणे आहे`;
+
+  const societyCountMr = toMarathiDigits(SOCIETIES.length + extraSocieties.length);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
@@ -944,7 +1054,9 @@ export function App() {
                     },
                     activeMonthName,
                     societyNames,
-                    activeYear
+                    activeYear,
+                    extraSocieties,
+                    hiddenSocieties
                   );
                   showToast(`${activeMonthName} ${toMarathiDigits(activeYear)} ची Excel (.xlsx) फाइल डाउनलोड झाली!`);
                 }}
@@ -1111,8 +1223,8 @@ export function App() {
                   <Landmark className="w-4 h-4 shrink-0" />
                   <span>
                     {activeTab === 'other_deductions'
-                      ? 'पतसंस्थानिहाय सारांश (९) • इतर कपात'
-                      : 'पतसंस्थानिहाय सारांश (९)'}
+                      ? `पतसंस्थानिहाय सारांश (${societyCountMr}) • इतर कपात`
+                      : `पतसंस्थानिहाय सारांश (${societyCountMr})`}
                   </span>
                 </button>
                 <button
@@ -1164,9 +1276,9 @@ export function App() {
                         <Landmark className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="text-xs font-bold">पतसंस्थानिहाय सारांश (९)</p>
+                        <p className="text-xs font-bold">पतसंस्थानिहाय सारांश ({societyCountMr})</p>
                         <p className="text-[11px] text-slate-500">
-                          सर्व ९ पतसंस्थांचा एकत्रित सारांश
+                          सर्व {societyCountMr} पतसंस्थांचा एकत्रित सारांश
                         </p>
                       </div>
                     </div>
@@ -1367,6 +1479,8 @@ export function App() {
           <TallySheetTable
             rows={dataState.rows}
             societyNames={societyNames}
+            extraSocieties={extraSocieties}
+            hiddenSocieties={hiddenSocieties}
             expectedColumnTitle={activeExpectedTitle}
             monthLabel={activeMonthYearLabel}
             kendras={stats.kendras}
@@ -1391,6 +1505,8 @@ export function App() {
           <KendraSummaryView
             rows={dataState.rows}
             societyNames={societyNames}
+            extraSocieties={extraSocieties}
+            hiddenSocieties={hiddenSocieties}
             onSelectKendra={(k) => {
               setSelectedKendra(k);
               setActiveTab('sheet');
@@ -1402,6 +1518,11 @@ export function App() {
           <SocietySummaryView
             rows={dataState.rows}
             societyNames={societyNames}
+            extraSocieties={extraSocieties}
+            hiddenSocieties={hiddenSocieties}
+            isAdmin={effectiveRole === 'admin'}
+            onToggleHideSociety={handleToggleHideSociety}
+            onAddSociety={handleAddSociety}
             sheetTitle={dataState.metadata.title}
             monthYearLabel={activeMonthYearLabel}
             onEditRowModal={(row) => setEditingRow(row)}
@@ -1489,6 +1610,8 @@ export function App() {
         <TeacherEditModal
           row={editingRow}
           societyNames={societyNames}
+          extraSocieties={extraSocieties}
+          hiddenSocieties={hiddenSocieties}
           kendras={stats.kendras}
           monthLabel={activeMonthYearLabel}
           canFullEdit={canFullEdit}
@@ -1506,6 +1629,8 @@ export function App() {
           row={null}
           isNew
           societyNames={societyNames}
+          extraSocieties={extraSocieties}
+          hiddenSocieties={hiddenSocieties}
           kendras={stats.kendras}
           monthLabel={activeMonthYearLabel}
           onClose={() => setIsAddingNew(false)}

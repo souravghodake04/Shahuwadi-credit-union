@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { X, CheckCircle2, AlertCircle, Wand2, RotateCcw, Save, Trash2 } from 'lucide-react';
-import type { CustomDeductionItem, PatsansthaRow } from '../types/patsanstha';
+import type { CustomDeductionItem, PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
 import { formatINR } from '../utils/formatters';
@@ -31,6 +31,8 @@ interface TeacherEditModalProps {
   canFullEdit?: boolean;
   isAdmin?: boolean;
   societyNames?: string[];
+  extraSocieties?: SocietyDef[];
+  hiddenSocieties?: boolean[];
 }
 
 export function TeacherEditModal({
@@ -45,20 +47,31 @@ export function TeacherEditModal({
   canFullEdit = true,
   isAdmin = true,
   societyNames,
+  extraSocieties = [],
+  hiddenSocieties,
 }: TeacherEditModalProps) {
+  const effectiveSocieties = [
+    ...SOCIETIES.map((soc, idx) => ({
+      ...soc,
+      name: societyNames?.[idx]?.trim() || soc.name,
+    })),
+    ...extraSocieties,
+  ];
   const [serialNo, setSerialNo] = useState(row?.serialNo ?? '');
   const [schoolName, setSchoolName] = useState(row?.schoolOrKendra ?? '');
   const [teacherName, setTeacherName] = useState(row?.teacherName ?? '');
   const [kendra, setKendra] = useState(row?.kendra || kendras[0] || 'SHIVARE MANGAON');
-  const [deductions, setDeductions] = useState<number[]>(
-    row ? [...row.deductions] : new Array(SOCIETIES.length).fill(0)
-  );
+  const [deductions, setDeductions] = useState<number[]>(() => {
+    const base = row ? [...row.deductions] : [];
+    while (base.length < effectiveSocieties.length) base.push(0);
+    return base;
+  });
   const [customDeductions, setCustomDeductions] = useState<CustomDeductionItem[]>(
     row?.customDeductions ? [...row.customDeductions] : []
   );
   const [expectedTotal, setExpectedTotal] = useState<number>(row?.expectedTotal ?? 0);
 
-  const currentTotal = sumDeductions(deductions, customDeductions);
+  const currentTotal = sumDeductions(deductions, customDeductions, hiddenSocieties);
   const remaining = expectedTotal - currentTotal;
   const isMatch = currentTotal === expectedTotal;
 
@@ -266,8 +279,9 @@ export function TeacherEditModal({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {SOCIETIES.map((soc, idx) => {
-                const socName = societyNames?.[idx]?.trim() || soc.name;
+              {effectiveSocieties.map((soc) => {
+                const socName = soc.name;
+                const idx = soc.index;
                 return (
                 <div
                   key={soc.id}

@@ -28,45 +28,60 @@ export function buildExportMatrix(
   metadata: SheetMetadata,
   monthNameMr = 'जून',
   societyNames?: string[],
-  year = 2025
+  year = 2025,
+  extraSocieties: SocietyDef[] = [],
+  hiddenSocieties?: boolean[]
 ): (string | number)[][] {
+  const allSocieties = [
+    ...SOCIETIES.map((s, idx) => ({
+      ...s,
+      name: societyNames?.[idx]?.trim() || s.name,
+    })),
+    ...extraSocieties,
+  ];
+  const visibleSocieties = allSocieties.filter((s) => !hiddenSocieties?.[s.index]);
+  const totalSocCount = allSocieties.length;
+  const totalCols = 6 + visibleSocieties.length;
+
   const headers = [
     'अ नं',
     'शाळेचे नाव',
     'शिक्षकाचे नाव',
-    ...SOCIETIES.map((s, idx) => societyNames?.[idx]?.trim() || s.name),
+    ...visibleSocieties.map((s) => s.name),
     'एकूण',
     'Tally Match',
     metadata.expectedColumnTitle || `संस्था कपात ${monthNameMr} ${year} खालील प्रमाणे आहे`,
   ];
 
   const sheetData: (string | number)[][] = [
-    ['', `शाहूवाडी पतसंस्था कपात - ${monthNameMr} ${toMarathiDigits(year)} (${year})`, ...new Array(13).fill('')],
+    ['', `शाहूवाडी पतसंस्था कपात - ${monthNameMr} ${toMarathiDigits(year)} (${year})`, ...new Array(Math.max(0, totalCols - 2)).fill('')],
     headers,
-    new Array(15).fill(''),
+    new Array(totalCols).fill(''),
   ];
 
   // Track running block totals for kendra_break and total rows
-  let blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+  let blockSocietyTotals = new Array(totalSocCount).fill(0);
   let blockCustom = 0;
   let blockExpected = 0;
 
-  const grandSocietyTotals = new Array(SOCIETIES.length).fill(0);
+  const grandSocietyTotals = new Array(totalSocCount).fill(0);
   let grandCustom = 0;
   let grandExpected = 0;
 
   for (const row of rows) {
     if (row.kind === 'kendra_header') {
-      sheetData.push([row.serialNo, row.schoolOrKendra, '', ...new Array(12).fill('')]);
-      blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      sheetData.push([row.serialNo, row.schoolOrKendra, '', ...new Array(Math.max(0, totalCols - 3)).fill('')]);
+      blockSocietyTotals = new Array(totalSocCount).fill(0);
       blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'teacher') {
-      const rowSum = sumDeductions(row.deductions, row.customDeductions);
+      const rowSum = sumDeductions(row.deductions, row.customDeductions, hiddenSocieties);
       const isMatch = rowSum === row.expectedTotal ? 'True' : 'False';
       row.deductions.forEach((val, idx) => {
-        blockSocietyTotals[idx] += val;
-        grandSocietyTotals[idx] += val;
+        if (idx < totalSocCount) {
+          blockSocietyTotals[idx] += val;
+          grandSocietyTotals[idx] += val;
+        }
       });
       const customSum = (row.customDeductions ?? []).reduce(
         (acc, c) => acc + (Number(c.amount) || 0),
@@ -81,49 +96,49 @@ export function buildExportMatrix(
         row.serialNo,
         row.schoolOrKendra,
         row.teacherName,
-        ...row.deductions.map((v) => v),
+        ...visibleSocieties.map((s) => row.deductions[s.index] ?? 0),
         rowSum,
         isMatch,
         row.expectedTotal,
       ]);
     } else if (row.kind === 'kendra_break') {
-      const blockSum = sumDeductions(blockSocietyTotals) + blockCustom;
+      const blockSum = sumDeductions(blockSocietyTotals, undefined, hiddenSocieties) + blockCustom;
       const isMatch = blockSum === blockExpected ? 'True' : 'False';
       sheetData.push([
         row.serialNo,
         row.schoolOrKendra,
         '',
-        ...blockSocietyTotals,
+        ...visibleSocieties.map((s) => blockSocietyTotals[s.index] ?? 0),
         blockSum,
         isMatch,
         blockExpected,
       ]);
-      blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      blockSocietyTotals = new Array(totalSocCount).fill(0);
       blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'total') {
-      const blockSum = sumDeductions(blockSocietyTotals) + blockCustom;
+      const blockSum = sumDeductions(blockSocietyTotals, undefined, hiddenSocieties) + blockCustom;
       const isMatch = blockSum === blockExpected ? 'True' : 'False';
       sheetData.push([
         row.serialNo,
         '',
         'TOTAL',
-        ...blockSocietyTotals,
+        ...visibleSocieties.map((s) => blockSocietyTotals[s.index] ?? 0),
         blockSum,
         isMatch,
         blockExpected,
       ]);
-      blockSocietyTotals = new Array(SOCIETIES.length).fill(0);
+      blockSocietyTotals = new Array(totalSocCount).fill(0);
       blockCustom = 0;
       blockExpected = 0;
     } else if (row.kind === 'subtotal') {
-      const grandSum = sumDeductions(grandSocietyTotals) + grandCustom;
+      const grandSum = sumDeductions(grandSocietyTotals, undefined, hiddenSocieties) + grandCustom;
       const isMatch = grandSum === grandExpected ? 'True' : 'False';
       sheetData.push([
         '',
         '',
         'SUB TOTAL',
-        ...grandSocietyTotals,
+        ...visibleSocieties.map((s) => grandSocietyTotals[s.index] ?? 0),
         grandSum,
         isMatch,
         grandExpected,
@@ -139,17 +154,30 @@ export function exportToXlsx(
   metadata: SheetMetadata,
   monthNameMr = 'जून',
   societyNames?: string[],
-  year = 2025
+  year = 2025,
+  extraSocieties: SocietyDef[] = [],
+  hiddenSocieties?: boolean[]
 ) {
-  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames, year);
+  const matrix = buildExportMatrix(
+    rows,
+    metadata,
+    monthNameMr,
+    societyNames,
+    year,
+    extraSocieties,
+    hiddenSocieties
+  );
   const worksheet = XLSX.utils.aoa_to_sheet(matrix);
+  const visibleSocCount = [...SOCIETIES, ...extraSocieties].filter(
+    (s) => !hiddenSocieties?.[s.index]
+  ).length;
 
   // Set readable column widths
   worksheet['!cols'] = [
     { wch: 7 },
     { wch: 42 },
     { wch: 30 },
-    ...SOCIETIES.map(() => ({ wch: 15 })),
+    ...new Array(visibleSocCount).fill(null).map(() => ({ wch: 15 })),
     { wch: 12 },
     { wch: 10 },
     { wch: 16 },
@@ -178,9 +206,19 @@ export function exportToCsv(
   metadata: SheetMetadata,
   monthNameMr = 'जून',
   societyNames?: string[],
-  year = 2025
+  year = 2025,
+  extraSocieties: SocietyDef[] = [],
+  hiddenSocieties?: boolean[]
 ) {
-  const matrix = buildExportMatrix(rows, metadata, monthNameMr, societyNames, year);
+  const matrix = buildExportMatrix(
+    rows,
+    metadata,
+    monthNameMr,
+    societyNames,
+    year,
+    extraSocieties,
+    hiddenSocieties
+  );
   downloadMatrixAsCsv(matrix, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_${year}.csv`);
 }
 

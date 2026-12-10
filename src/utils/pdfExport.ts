@@ -331,11 +331,21 @@ export function exportAllSocietiesTotalsPdf(
   rows: PatsansthaRow[],
   _sheetTitle = 'शाहूवाडी पतसंस्था कपात',
   monthYearLabel = 'जून २०२५',
-  societyNames?: string[]
+  societyNames?: string[],
+  extraSocieties: SocietyDef[] = [],
+  hiddenSocieties?: boolean[]
 ) {
   const mainTitle = 'शाहूवाडी पतसंस्था कपात';
   const teacherRows = rows.filter((r) => r.kind === 'teacher');
-  const societyTotals = SOCIETIES.map((soc, idx) => {
+  const allSocieties = [
+    ...SOCIETIES.map((soc, idx) => ({
+      ...soc,
+      name: societyNames?.[idx]?.trim() || soc.name,
+    })),
+    ...extraSocieties,
+  ].filter((soc) => !hiddenSocieties?.[soc.index]);
+
+  const societyTotals = allSocieties.map((soc, idx) => {
     const members = teacherRows.filter((r) => (r.deductions[soc.index] ?? 0) > 0);
     const total = members.reduce(
       (acc, r) => acc + (r.deductions[soc.index] ?? 0),
@@ -343,7 +353,7 @@ export function exportAllSocietiesTotalsPdf(
     );
     return {
       serial: idx + 1,
-      name: societyNames?.[idx]?.trim() || soc.name,
+      name: soc.name,
       memberCount: members.length,
       total,
     };

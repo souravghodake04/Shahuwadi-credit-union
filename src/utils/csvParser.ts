@@ -297,9 +297,13 @@ export function parseCsvString(csv: string, sourceName?: string) {
 
 export function sumDeductions(
   deductions: number[],
-  customDeductions?: CustomDeductionItem[]
+  customDeductions?: CustomDeductionItem[],
+  hiddenSocieties?: boolean[]
 ): number {
-  const base = deductions.reduce((acc, v) => acc + (Number.isFinite(v) ? v : 0), 0);
+  const base = deductions.reduce((acc, v, idx) => {
+    if (hiddenSocieties?.[idx]) return acc;
+    return acc + (Number.isFinite(v) ? v : 0);
+  }, 0);
   const extra = (customDeductions ?? []).reduce(
     (acc, item) => acc + (Number.isFinite(item.amount) ? item.amount : 0),
     0

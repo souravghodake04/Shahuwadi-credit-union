@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, XCircle, Pencil, Trash2, Sparkles, Search, Filter, X, Plus } from 'lucide-react';
-import type { PatsansthaRow } from '../types/patsanstha';
+import type { PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
 import { formatNumberIN, formatINR } from '../utils/formatters';
@@ -30,6 +30,8 @@ interface TallySheetTableProps {
   canFullEdit?: boolean;
   isAdmin?: boolean;
   societyNames?: string[];
+  extraSocieties?: SocietyDef[];
+  hiddenSocieties?: boolean[];
 }
 
 interface ComputedBreakTotals {
@@ -59,10 +61,12 @@ export function TallySheetTable({
   canFullEdit = true,
   isAdmin = true,
   societyNames,
+  extraSocieties = [],
+  hiddenSocieties,
 }: TallySheetTableProps) {
   const effectiveSocieties = useMemo(
-    () =>
-      SOCIETIES.map((soc, idx) => {
+    () => [
+      ...SOCIETIES.map((soc, idx) => {
         const custom = societyNames?.[idx]?.trim();
         return {
           ...soc,
@@ -70,7 +74,14 @@ export function TallySheetTable({
           shortName: custom || soc.shortName,
         };
       }),
-    [societyNames]
+      ...extraSocieties,
+    ],
+    [societyNames, extraSocieties]
+  );
+  const totalSocietyCount = effectiveSocieties.length;
+  const visibleSocieties = useMemo(
+    () => effectiveSocieties.filter((soc) => !hiddenSocieties?.[soc.index]),
+    [effectiveSocieties, hiddenSocieties]
   );
   const [compactHeaders, setCompactHeaders] = useState(false);
   const [isAddingKendra, setIsAddingKendra] = useState(false);
@@ -90,23 +101,25 @@ export function TallySheetTable({
   // Pre-compute live block subtotals for every kendra_break / total / subtotal row in the full dataset
   const computedSubtotals = useMemo(() => {
     const map = new Map<string, ComputedBreakTotals>();
-    let blockSociety = new Array(SOCIETIES.length).fill(0);
+    let blockSociety = new Array(totalSocietyCount).fill(0);
     let blockCustom = 0;
     let blockExpected = 0;
 
-    const grandSociety = new Array(SOCIETIES.length).fill(0);
+    const grandSociety = new Array(totalSocietyCount).fill(0);
     let grandCustom = 0;
     let grandExpected = 0;
 
     for (const row of rows) {
       if (row.kind === 'kendra_header') {
-        blockSociety = new Array(SOCIETIES.length).fill(0);
+        blockSociety = new Array(totalSocietyCount).fill(0);
         blockCustom = 0;
         blockExpected = 0;
       } else if (row.kind === 'teacher') {
         row.deductions.forEach((v, i) => {
-          blockSociety[i] += v;
-          grandSociety[i] += v;
+          if (i < totalSocietyCount) {
+            blockSociety[i] += v;
+            grandSociety[i] += v;
+          }
         });
         const customSum = (row.customDeductions ?? []).reduce(
           (acc, c) => acc + (Number(c.amount) || 0),
@@ -117,18 +130,18 @@ export function TallySheetTable({
         blockExpected += row.expectedTotal;
         grandExpected += row.expectedTotal;
       } else if (row.kind === 'kendra_break' || row.kind === 'total') {
-        const sumTotal = sumDeductions(blockSociety) + blockCustom;
+        const sumTotal = sumDeductions(blockSociety, undefined, hiddenSocieties) + blockCustom;
         map.set(row.id, {
           societyTotals: [...blockSociety],
           sumTotal,
           expectedTotal: blockExpected,
           isMatch: sumTotal === blockExpected,
         });
-        blockSociety = new Array(SOCIETIES.length).fill(0);
+        blockSociety = new Array(totalSocietyCount).fill(0);
         blockCustom = 0;
         blockExpected = 0;
       } else if (row.kind === 'subtotal') {
-        const sumTotal = sumDeductions(grandSociety) + grandCustom;
+        const sumTotal = sumDeductions(grandSociety, undefined, hiddenSocieties) + grandCustom;
         map.set(row.id, {
           societyTotals: [...grandSociety],
           sumTotal,
@@ -138,7 +151,7 @@ export function TallySheetTable({
       }
     }
     return map;
-  }, [rows]);
+  }, [rows, totalSocietyCount, hiddenSocieties]);
 
   // Determine visible rows based on filters
   const visibleRows = useMemo(() => {
@@ -165,7 +178,7 @@ export function TallySheetTable({
         return false;
       }
 
-      const rowSum = sumDeductions(row.deductions, row.customDeductions);
+      const rowSum = sumDeductions(row.deductions, row.customDeductions, hiddenSocieties);
       const matched = rowSum === row.expectedTotal;
 
       if (statusFilter === 'matched' && !matched) return false;
@@ -178,11 +191,11 @@ export function TallySheetTable({
 
       return true;
     });
-  }, [rows, isFiltered, searchQuery, selectedKendra, statusFilter]);
+  }, [rows, isFiltered, searchQuery, selectedKendra, statusFilter, hiddenSocieties]);
 
   // Visible teachers footer summary
   const visibleSummary = useMemo(() => {
-    const societyTotals = new Array(SOCIETIES.length).fill(0);
+    const societyTotals = new Array(totalSocietyCount).fill(0);
     let customTotal = 0;
     let expectedTotal = 0;
     let teacherCount = 0;
@@ -191,7 +204,9 @@ export function TallySheetTable({
       if (row.kind === 'teacher') {
         teacherCount++;
         row.deductions.forEach((v, i) => {
-          societyTotals[i] += v;
+          if (i < totalSocietyCount) {
+            societyTotals[i] += v;
+          }
         });
         customTotal += (row.customDeductions ?? []).reduce(
           (acc, c) => acc + (Number(c.amount) || 0),
@@ -201,7 +216,7 @@ export function TallySheetTable({
       }
     }
 
-    const sumTotal = sumDeductions(societyTotals) + customTotal;
+    const sumTotal = sumDeductions(societyTotals, undefined, hiddenSocieties) + customTotal;
     return {
       teacherCount,
       societyTotals,
@@ -209,7 +224,7 @@ export function TallySheetTable({
       expectedTotal,
       isMatch: sumTotal === expectedTotal,
     };
-  }, [visibleRows]);
+  }, [visibleRows, totalSocietyCount, hiddenSocieties]);
 
   return (
     <div className="animate-fade-slide-up bg-white/95 backdrop-blur-xs rounded-3xl border border-slate-200/80 shadow-md shadow-slate-200/50 overflow-hidden flex flex-col">
@@ -372,7 +387,7 @@ export function TallySheetTable({
               <th className="lg:sticky lg:left-[290px] lg:z-40 bg-slate-900 px-2.5 sm:px-3 py-3 text-left font-bold border-b border-r-2 border-slate-600 min-w-[155px] lg:w-[230px] lg:min-w-[230px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.25)]">
                 शिक्षकाचे नाव
               </th>
-              {effectiveSocieties.map((soc) => (
+              {visibleSocieties.map((soc) => (
                 <th
                   key={soc.id}
                   className="px-2.5 py-2.5 text-right font-semibold border-b border-r border-slate-700 min-w-[116px] leading-snug"
@@ -405,7 +420,7 @@ export function TallySheetTable({
           <tbody className="divide-y divide-slate-200/80">
             {visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={16} className="py-16 text-center text-slate-500">
+                <td colSpan={7 + visibleSocieties.length} className="py-16 text-center text-slate-500">
                   <div className="flex flex-col items-center gap-2">
                     <Sparkles className="w-8 h-8 text-slate-300" />
                     <p className="text-sm font-semibold text-slate-700">
@@ -431,7 +446,7 @@ export function TallySheetTable({
                       >
                         केंद्र: {row.schoolOrKendra}
                       </td>
-                      <td colSpan={13} className="px-3 py-2 text-xs text-indigo-700 font-medium">
+                      <td colSpan={4 + visibleSocieties.length} className="px-3 py-2 text-xs text-indigo-700 font-medium">
                         <div className="flex items-center justify-between gap-2">
                           <span>{row.schoolOrKendra} केंद्रातील शाळा व शिक्षकांची यादी</span>
                           {onAddRowInKendra && (
@@ -453,7 +468,7 @@ export function TallySheetTable({
                 if (row.kind === 'kendra_break' || row.kind === 'total' || row.kind === 'subtotal') {
                   const totals = computedSubtotals.get(row.id) ?? {
                     societyTotals: row.deductions,
-                    sumTotal: sumDeductions(row.deductions),
+                    sumTotal: sumDeductions(row.deductions, undefined, hiddenSocieties),
                     expectedTotal: row.expectedTotal,
                     isMatch: false,
                   };
@@ -489,12 +504,12 @@ export function TallySheetTable({
                           ? `${row.kendra} एकूण`
                           : row.teacherName}
                       </td>
-                      {totals.societyTotals.map((val, idx) => (
+                      {visibleSocieties.map((soc) => (
                         <td
-                          key={idx}
+                          key={soc.id}
                           className="px-2.5 py-2.5 text-right tabular-nums border-r border-slate-300/30"
                         >
-                          {formatNumberIN(val)}
+                          {formatNumberIN(totals.societyTotals[soc.index] ?? 0)}
                         </td>
                       ))}
                       <td className="px-3 py-2.5 text-right tabular-nums border-r border-slate-300/40">
@@ -530,7 +545,7 @@ export function TallySheetTable({
                 }
 
                 // Teacher Row
-                const rowSum = sumDeductions(row.deductions, row.customDeductions);
+                const rowSum = sumDeductions(row.deductions, row.customDeductions, hiddenSocieties);
                 const isMatch = rowSum === row.expectedTotal;
                 const diff = row.expectedTotal - rowSum;
 
@@ -586,8 +601,8 @@ export function TallySheetTable({
                       />
                     </td>
 
-                    {SOCIETIES.map((soc, socIdx) => {
-                      const val = row.deductions?.[socIdx] ?? 0;
+                    {visibleSocieties.map((soc) => {
+                      const val = row.deductions?.[soc.index] ?? 0;
                       return (
                       <td
                         key={soc.id}
@@ -602,7 +617,7 @@ export function TallySheetTable({
                           onChange={(e) => {
                             const rawVal = e.target.value;
                             const num = rawVal === '' ? 0 : Math.max(0, Number(rawVal) || 0);
-                            onUpdateCell(row.id, socIdx, num);
+                            onUpdateCell(row.id, soc.index, num);
                           }}
                           className={`w-full text-right px-2 py-1 rounded-md tabular-nums text-[13px] transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white ${
                             val > 0
@@ -709,9 +724,9 @@ export function TallySheetTable({
                 <td className="lg:sticky lg:left-[290px] lg:z-30 bg-slate-900 px-3 py-3 border-r-2 border-slate-700">
                   {visibleSummary.teacherCount} शिक्षक
                 </td>
-                {visibleSummary.societyTotals.map((val, i) => (
-                  <td key={i} className="px-2.5 py-3 text-right tabular-nums border-r border-slate-700">
-                    {formatNumberIN(val)}
+                {visibleSocieties.map((soc) => (
+                  <td key={soc.id} className="px-2.5 py-3 text-right tabular-nums border-r border-slate-700">
+                    {formatNumberIN(visibleSummary.societyTotals[soc.index] ?? 0)}
                   </td>
                 ))}
                 <td className="px-3 py-3 text-right tabular-nums border-r border-slate-700 text-emerald-300">

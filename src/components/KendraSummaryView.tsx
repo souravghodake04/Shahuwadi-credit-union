@@ -1,5 +1,5 @@
 import { ArrowRight, MapPin, CheckCircle2, AlertTriangle } from 'lucide-react';
-import type { PatsansthaRow } from '../types/patsanstha';
+import type { PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
 import { formatINR, formatNumberIN } from '../utils/formatters';
@@ -7,6 +7,8 @@ import { formatINR, formatNumberIN } from '../utils/formatters';
 interface KendraSummaryViewProps {
   rows: PatsansthaRow[];
   societyNames?: string[];
+  extraSocieties?: SocietyDef[];
+  hiddenSocieties?: boolean[];
   onSelectKendra: (kendra: string) => void;
 }
 
@@ -20,7 +22,15 @@ interface KendraStat {
   societyTotals: number[];
 }
 
-export function KendraSummaryView({ rows, societyNames, onSelectKendra }: KendraSummaryViewProps) {
+export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hiddenSocieties, onSelectKendra }: KendraSummaryViewProps) {
+  const effectiveSocieties = [
+    ...SOCIETIES.map((s, idx) => ({
+      ...s,
+      shortName: societyNames?.[idx]?.trim() || s.shortName,
+    })),
+    ...extraSocieties,
+  ];
+  const visibleSocieties = effectiveSocieties.filter((s) => !hiddenSocieties?.[s.index]);
   const map = new Map<string, { schools: Set<string>; stat: KendraStat }>();
 
   for (const row of rows) {
@@ -36,7 +46,7 @@ export function KendraSummaryView({ rows, societyNames, onSelectKendra }: Kendra
           matchedCount: 0,
           expectedTotal: 0,
           enteredTotal: 0,
-          societyTotals: new Array(SOCIETIES.length).fill(0),
+          societyTotals: new Array(effectiveSocieties.length).fill(0),
         },
       };
       map.set(row.kendra, entry);
@@ -44,12 +54,14 @@ export function KendraSummaryView({ rows, societyNames, onSelectKendra }: Kendra
 
     entry.schools.add(row.schoolOrKendra);
     entry.stat.teacherCount++;
-    const rowSum = sumDeductions(row.deductions, row.customDeductions);
+    const rowSum = sumDeductions(row.deductions, row.customDeductions, hiddenSocieties);
     if (rowSum === row.expectedTotal) entry.stat.matchedCount++;
     entry.stat.expectedTotal += row.expectedTotal;
     entry.stat.enteredTotal += rowSum;
     row.deductions.forEach((v, idx) => {
-      entry!.stat.societyTotals[idx] += v;
+      if (idx < effectiveSocieties.length) {
+        entry!.stat.societyTotals[idx] += v;
+      }
     });
   }
 
@@ -159,9 +171,9 @@ export function KendraSummaryView({ rows, societyNames, onSelectKendra }: Kendra
               <tr className="bg-slate-900 text-white">
                 <th className="px-3 py-3 text-left font-bold border-r border-slate-700">केंद्र</th>
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700">शिक्षक</th>
-                {SOCIETIES.map((s, idx) => (
+                {visibleSocieties.map((s) => (
                   <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px]">
-                    {societyNames?.[idx]?.trim() || s.shortName}
+                    {s.shortName}
                   </th>
                 ))}
                 <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950">
@@ -183,9 +195,9 @@ export function KendraSummaryView({ rows, societyNames, onSelectKendra }: Kendra
                   <td className="px-3 py-2.5 text-center border-r border-slate-200 tabular-nums">
                     {k.teacherCount}
                   </td>
-                  {k.societyTotals.map((v, i) => (
-                    <td key={i} className="px-2.5 py-2.5 text-right tabular-nums border-r border-slate-200">
-                      {formatNumberIN(v)}
+                  {visibleSocieties.map((s) => (
+                    <td key={s.id} className="px-2.5 py-2.5 text-right tabular-nums border-r border-slate-200">
+                      {formatNumberIN(k.societyTotals[s.index] ?? 0)}
                     </td>
                   ))}
                   <td className="px-3 py-2.5 text-right font-bold text-emerald-700 border-r border-slate-200 tabular-nums">
