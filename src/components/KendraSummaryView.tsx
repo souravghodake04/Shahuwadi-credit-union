@@ -1,8 +1,9 @@
-import { ArrowRight, MapPin, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { ArrowRight, MapPin, CheckCircle2, AlertTriangle, FileText } from 'lucide-react';
 import type { PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
 import { formatINR, formatNumberIN } from '../utils/formatters';
+import { exportKendraMatrixPdf } from '../utils/pdfExport';
 
 export const DEFAULT_KENDRAS = [
   'SHIVARE MANGAON',
@@ -12,16 +13,20 @@ export const DEFAULT_KENDRAS = [
   'SHITTUR WARUN',
   'PARALE NINAI',
   'SONURLE',
+  'KARANJFEN',
   'SHAHUWADI',
   'MAAN',
   'PANUNDRE',
+  'YELVAN JUGAI',
   'VIRALE',
   'WARUL',
   'PISHAVI',
   'UDGIRI',
   'BHEDASGAON',
   'MALKAPUR',
+  'ANUSKURA',
   'AMBA',
+  'MANJARE',
   'KADAVE',
   'SHIRALE MALKAPUR',
 ] as const;
@@ -31,7 +36,9 @@ interface KendraSummaryViewProps {
   societyNames?: string[];
   extraSocieties?: SocietyDef[];
   hiddenSocieties?: boolean[];
+  monthYearLabel?: string;
   onSelectKendra: (kendra: string) => void;
+  onNotify?: (text: string) => void;
 }
 
 interface KendraStat {
@@ -44,7 +51,7 @@ interface KendraStat {
   societyTotals: number[];
 }
 
-export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hiddenSocieties, onSelectKendra }: KendraSummaryViewProps) {
+export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hiddenSocieties, monthYearLabel = 'जून २०२५', onSelectKendra, onNotify }: KendraSummaryViewProps) {
   const effectiveSocieties = [
     ...SOCIETIES.map((s, idx) => ({
       ...s,
@@ -203,10 +210,21 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
 
       {/* Detailed Kendra Matrix Table */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-bold text-slate-900 text-sm">
             केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)
           </h3>
+          <button
+            type="button"
+            onClick={() => {
+              exportKendraMatrixPdf(kendraStats, visibleSocieties, monthYearLabel);
+              onNotify?.('केंद्रनिहाय एकत्रित तक्ता PDF तयार झाली!');
+            }}
+            className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            PDF डाउनलोड
+          </button>
         </div>
         <div className="tally-scroll overflow-x-auto">
           <table className="w-full border-collapse text-xs">

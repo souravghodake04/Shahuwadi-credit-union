@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   User,
   Lock,
@@ -21,6 +21,7 @@ type AuthMode = 'login' | 'register' | 'forgot';
 
 interface LoginScreenProps {
   users: AppUser[];
+  skipSplash?: boolean;
   onLogin: (session: AuthSession) => void;
   onRegister: (newUser: Omit<AppUser, 'id' | 'createdAt'>) => void;
   onResetPassword: (userId: string, newPassword: string) => void;
@@ -28,10 +29,23 @@ interface LoginScreenProps {
 
 export function LoginScreen({
   users,
+  skipSplash = false,
   onLogin,
   onRegister,
   onResetPassword,
 }: LoginScreenProps) {
+  const [showSplash, setShowSplash] = useState(() => !skipSplash);
+  const [splashFading, setSplashFading] = useState(false);
+
+  useEffect(() => {
+    if (skipSplash) return;
+    const fadeTimer = window.setTimeout(() => setSplashFading(true), 2100);
+    const hideTimer = window.setTimeout(() => setShowSplash(false), 2450);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, [skipSplash]);
   const [mode, setMode] = useState<AuthMode>('login');
 
   // Login fields
@@ -294,6 +308,44 @@ export function LoginScreen({
     );
   };
 
+  if (showSplash) {
+    return (
+      <div
+        onClick={() => setShowSplash(false)}
+        className={`min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex flex-col items-center justify-center p-6 relative overflow-hidden cursor-pointer select-none transition-opacity duration-300 ${
+          splashFading ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
+        <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl animate-pulse" />
+
+        <div className="relative flex flex-col items-center text-center max-w-md">
+          {/* Glowing Aura + Portrait Frame */}
+          <div className="relative animate-splash-portrait">
+            <div className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-amber-500/45 via-orange-400/25 to-cyan-400/35 blur-2xl animate-pulse" />
+            <div className="relative w-64 h-80 sm:w-72 sm:h-96 md:w-80 md:h-[420px] max-h-[62vh] rounded-3xl overflow-hidden shadow-2xl shadow-amber-500/25 ring-2 ring-amber-400/75 bg-white">
+              <img
+                src="/shahu-maharaj-login.jpg"
+                alt="राजर्षी शाहू महाराज"
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
+          </div>
+
+          {/* Title Below Photo */}
+          <div className="mt-7 animate-splash-title">
+            <h1 className="font-brand text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-white to-cyan-300 bg-clip-text text-transparent drop-shadow-sm">
+              शाहूवाडी पतसंस्था कपात
+            </h1>
+            <div className="mt-4 w-48 sm:w-56 h-1 mx-auto rounded-full bg-white/15 overflow-hidden">
+              <div className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-cyan-400 animate-splash-progress" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4 relative overflow-hidden">
       <div className="pointer-events-none absolute -top-36 -right-36 w-96 h-96 rounded-full bg-blue-500/15 blur-3xl" />
@@ -302,9 +354,9 @@ export function LoginScreen({
       <div className="relative w-full max-w-[410px] animate-fade-slide-up">
         {/* Clean Brand Header */}
         <div className="text-center mb-6">
-          <div className="w-16 h-16 mx-auto rounded-2xl overflow-hidden shadow-lg shadow-amber-500/25 ring-2 ring-amber-400/50 mb-3 bg-white">
+          <div className="w-24 h-28 sm:w-28 sm:h-32 mx-auto rounded-2xl overflow-hidden shadow-xl shadow-amber-500/25 ring-2 ring-amber-400/60 mb-3.5 bg-white">
             <img
-              src="/shahu-maharaj-logo.jpg"
+              src="/shahu-maharaj-login.jpg"
               alt="राजर्षी शाहू महाराज"
               className="w-full h-full object-cover object-top"
             />

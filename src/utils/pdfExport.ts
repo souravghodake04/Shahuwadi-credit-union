@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { SOCIETIES, type PatsansthaRow, type SocietyDef } from '../types/patsanstha';
-import { formatINR, formatMarathiAmountInWords } from './formatters';
+import { formatINR, formatMarathiAmountInWords, formatNumberIN, toMarathiDigits } from './formatters';
 
 function escapeHtml(text: string): string {
   return text
@@ -15,7 +15,11 @@ function sanitizePdfFilename(name: string): string {
   return name.replace(/[\\/:*?"<>|]/g, '-').trim() || 'report';
 }
 
-function buildPdfHtml(title: string, bodyHtml: string): string {
+function buildPdfHtml(
+  title: string,
+  bodyHtml: string,
+  pageWidthPx = 760
+): string {
   return `<!doctype html>
 <html lang="mr">
   <head>
@@ -31,7 +35,7 @@ function buildPdfHtml(title: string, bodyHtml: string): string {
       html, body {
         margin: 0;
         padding: 0;
-        width: 760px;
+        width: ${pageWidthPx}px;
         background: #ffffff;
         color: #111111;
         font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
@@ -224,13 +228,18 @@ function showPdfPreviewModal(defaultName: string, pdfBlob: Blob) {
   document.body.appendChild(overlay);
 }
 
-async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void> {
+async function downloadHtmlAsPdf(
+  title: string,
+  bodyHtml: string,
+  orientation: 'portrait' | 'landscape' = 'portrait'
+): Promise<void> {
   const safeName = sanitizePdfFilename(title);
+  const pageWidthPx = orientation === 'landscape' ? 1120 : 760;
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.left = '-10000px';
   iframe.style.top = '0';
-  iframe.style.width = '760px';
+  iframe.style.width = `${pageWidthPx}px`;
   iframe.style.height = '1200px';
   iframe.style.border = '0';
   document.body.appendChild(iframe);
@@ -250,7 +259,7 @@ async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void>
     }
 
     doc.open();
-    doc.write(buildPdfHtml(safeName, bodyHtml));
+    doc.write(buildPdfHtml(safeName, bodyHtml, pageWidthPx));
     doc.close();
 
     // Wait for document + Devanagari web font
@@ -286,21 +295,23 @@ async function downloadHtmlAsPdf(title: string, bodyHtml: string): Promise<void>
       scale: 2,
       backgroundColor: '#ffffff',
       useCORS: true,
-      width: 760,
-      windowWidth: 760,
+      width: pageWidthPx,
+      windowWidth: pageWidthPx,
     });
 
     const imgData = canvas.toDataURL('image/png');
     const pdf = new jsPDF({
-      orientation: 'portrait',
+      orientation,
       unit: 'mm',
       format: 'a4',
     });
 
-    const marginX = 12;
-    const marginY = 12;
-    const contentWidth = 210 - marginX * 2;
-    const usableHeight = 297 - marginY * 2;
+    const pageW = orientation === 'landscape' ? 297 : 210;
+    const pageH = orientation === 'landscape' ? 210 : 297;
+    const marginX = 10;
+    const marginY = 10;
+    const contentWidth = pageW - marginX * 2;
+    const usableHeight = pageH - marginY * 2;
     const imgHeight = (canvas.height * contentWidth) / canvas.width;
 
     let heightLeft = imgHeight;
@@ -345,20 +356,26 @@ export function exportAllSocietiesTotalsPdf(
     ...extraSocieties,
   ].filter((soc) => !hiddenSocieties?.[soc.index]);
 
-  const societyTotals = allSocieties.map((soc, idx) => {
-    const members = teacherRows.filter((r) => (r.deductions[soc.index] ?? 0) > 0);
-    const total = members.reduce(
-      (acc, r) => acc + (r.deductions[soc.index] ?? 0),
-      0
-    );
-    return {
+  const societyTotals = allSocieties
+    .map((soc) => {
+      const members = teacherRows.filter((r) => (Number(r.deductions[soc.index]) || 0) > 0);
+      const total = members.reduce(
+        (acc, r) => acc + (Number(r.deductions[soc.index]) || 0),
+        0
+      );
+      return {
+        name: soc.name,
+        memberCount: members.length,
+        total,
+      };
+    })
+    .filter((s) => s.total > 0)
+    .map((s, idx) => ({
       serial: idx + 1,
-      name: soc.name,
-      memberCount: members.length,
-      total,
-    };
-  });
+      ...s,
+    }));
 
+  const societyCountMr = toMarathiDigits(societyTotals.length);
   const grandTotal = societyTotals.reduce((acc, s) => acc + s.total, 0);
 
   const rowsHtml = societyTotals
@@ -376,7 +393,7 @@ export function exportAllSocietiesTotalsPdf(
   const bodyHtml = `
     <div class="doc-header">
       <h1>${escapeHtml(mainTitle)}</h1>
-      <p class="subtitle">सर्व ९ पतसंस्था — एकूण रक्कम अहवाल</p>
+      <p class="subtitle">सर्व ${escapeHtml(societyCountMr)} पतसंस्था — एकूण रक्कम अहवाल</p>
     </div>
     <div class="meta-bar">
       <span>अहवाल प्रकार: एकत्रित सारांश</span>
@@ -410,7 +427,7 @@ export function exportAllSocietiesTotalsPdf(
     </div>
   `;
 
-  void downloadHtmlAsPdf(`${mainTitle} - सर्व ९ पतसंस्था (${monthYearLabel})`, bodyHtml);
+  void downloadHtmlAsPdf(`${mainTitle} - सर्व ${societyCountMr} पतसंस्था (${monthYearLabel})`, bodyHtml);
 }
 
 /**
@@ -493,4 +510,123 @@ export function exportSingleSocietyTotalPdf(
   `;
 
   void downloadHtmlAsPdf(society.name, bodyHtml);
+}
+
+export interface KendraMatrixPdfRow {
+  kendra: string;
+  teacherCount: number;
+  expectedTotal: number;
+  enteredTotal: number;
+  societyTotals: number[];
+}
+
+/**
+ * Generates and previews/downloads a neat landscape black-and-white PDF
+ * for the Kendra-wise & Society-wise Matrix.
+ */
+export function exportKendraMatrixPdf(
+  kendraStats: KendraMatrixPdfRow[],
+  visibleSocieties: SocietyDef[],
+  monthYearLabel = 'जून २०२५'
+) {
+  const mainTitle = 'शाहूवाडी पतसंस्था कपात';
+  const totalTeachers = kendraStats.reduce((acc, k) => acc + k.teacherCount, 0);
+  const totalEntered = kendraStats.reduce((acc, k) => acc + k.enteredTotal, 0);
+  const totalExpected = kendraStats.reduce((acc, k) => acc + k.expectedTotal, 0);
+  const societyGrand = visibleSocieties.map((s) =>
+    kendraStats.reduce((acc, k) => acc + (k.societyTotals[s.index] ?? 0), 0)
+  );
+
+  const societyHeaders = visibleSocieties
+    .map(
+      (s) =>
+        `<th class="right" style="font-size: 13.5px; line-height: 1.35; padding: 7px 6px;">${escapeHtml(s.shortName)}</th>`
+    )
+    .join('');
+
+  const rowsHtml = kendraStats
+    .map(
+      (k, idx) => `
+      <tr>
+        <td class="center" style="font-size: 13.5px; padding: 7px 5px;">${idx + 1}</td>
+        <td style="font-size: 13.5px; font-weight: 700; padding: 7px 6px; white-space: nowrap;">${escapeHtml(k.kendra)}</td>
+        <td class="center amount" style="font-size: 13.5px; padding: 7px 5px;">${k.teacherCount}</td>
+        ${visibleSocieties
+          .map(
+            (s) =>
+              `<td class="right amount" style="font-size: 13.5px; padding: 7px 6px;">${escapeHtml(
+                formatNumberIN(k.societyTotals[s.index] ?? 0)
+              )}</td>`
+          )
+          .join('')}
+        <td class="right amount" style="font-size: 14px; font-weight: 700; padding: 7px 6px;">${escapeHtml(
+          formatNumberIN(k.enteredTotal)
+        )}</td>
+        <td class="right amount" style="font-size: 14px; font-weight: 700; padding: 7px 6px;">${escapeHtml(
+          formatNumberIN(k.expectedTotal)
+        )}</td>
+      </tr>`
+    )
+    .join('');
+
+  const bodyHtml = `
+    <div class="doc-header">
+      <h1>${escapeHtml(mainTitle)}</h1>
+      <p class="subtitle">केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)</p>
+    </div>
+    <div class="meta-bar" style="font-size: 15px;">
+      <span>एकूण केंद्रे: <strong>${kendraStats.length}</strong> • एकूण शिक्षक: <strong>${totalTeachers}</strong></span>
+      <span>महिना व वर्ष: <strong>${escapeHtml(monthYearLabel)}</strong></span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th class="center" style="width: 42px; font-size: 13.5px; padding: 7px 5px;">अ नं</th>
+          <th style="font-size: 13.5px; padding: 7px 6px;">केंद्र</th>
+          <th class="center" style="width: 56px; font-size: 13.5px; padding: 7px 5px;">शिक्षक</th>
+          ${societyHeaders}
+          <th class="right" style="font-size: 14px; padding: 7px 6px;">एकूण</th>
+          <th class="right" style="font-size: 14px; padding: 7px 6px;">अपेक्षित कपात</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="font-size: 14.5px; padding: 8px 6px;">एकूण बेरीज</td>
+          <td class="center amount" style="font-size: 14px; padding: 8px 5px;">${totalTeachers}</td>
+          ${societyGrand
+            .map(
+              (val) =>
+                `<td class="right amount" style="font-size: 14px; padding: 8px 6px;">${escapeHtml(
+                  formatNumberIN(val)
+                )}</td>`
+            )
+            .join('')}
+          <td class="right amount" style="font-size: 14.5px; padding: 8px 6px;">${escapeHtml(
+            formatNumberIN(totalEntered)
+          )}</td>
+          <td class="right amount" style="font-size: 14.5px; padding: 8px 6px;">${escapeHtml(
+            formatNumberIN(totalExpected)
+          )}</td>
+        </tr>
+      </tfoot>
+    </table>
+    <div class="sign-footer" style="font-size: 14px;">
+      <span>एकूण नोंदवलेली रक्कम: <strong>${escapeHtml(formatINR(totalEntered))}</strong> (${escapeHtml(
+        formatMarathiAmountInWords(totalEntered)
+      )})</span>
+      <div class="sign-box">
+        <div class="sign-line"></div>
+        <span>स्वाक्षरी / शिक्का</span>
+      </div>
+    </div>
+  `;
+
+  void downloadHtmlAsPdf(
+    `केंद्रनिहाय_पतसंस्था_तक्ता_${monthYearLabel}`,
+    bodyHtml,
+    'landscape'
+  );
 }

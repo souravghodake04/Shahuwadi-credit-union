@@ -174,6 +174,7 @@ export function App() {
   const [session, setSession] = useState<AuthSession | null>(() =>
     loadStoredSession()
   );
+  const [skipLoginSplash, setSkipLoginSplash] = useState(false);
   const [societyNames, setSocietyNames] = useState<string[]>(() => {
     const defaults = SOCIETIES.map((s) => s.name);
     try {
@@ -936,6 +937,7 @@ export function App() {
     if (!session) return;
     const found = users.find((u) => u.id === session.userId);
     if (found && !found.active) {
+      setSkipLoginSplash(true);
       setSession(null);
     }
   }, [users, session]);
@@ -944,6 +946,7 @@ export function App() {
   return (
       <LoginScreen
         users={users}
+        skipSplash={skipLoginSplash}
         onLogin={(nextSession) => {
           setSession(nextSession);
           setActiveTab('sheet');
@@ -980,11 +983,11 @@ export function App() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             {/* Title & Logo */}
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 shrink-0 bg-white">
+              <div className="h-12 sm:h-14 md:h-16 aspect-[3/4] rounded-xl sm:rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 shrink-0 bg-[#466373]">
                 <img
                   src="/shahu-maharaj-logo.jpg"
                   alt="राजर्षी शाहू महाराज"
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-contain object-center"
                 />
               </div>
               <div>
@@ -1123,6 +1126,7 @@ export function App() {
                   if (auth) {
                     void signOut(auth).catch(() => {});
                   }
+                  setSkipLoginSplash(true);
                   setSession(null);
                   setActiveTab('sheet');
                 }}
@@ -1502,10 +1506,12 @@ export function App() {
             societyNames={societyNames}
             extraSocieties={extraSocieties}
             hiddenSocieties={hiddenSocieties}
+            monthYearLabel={activeMonthYearLabel}
             onSelectKendra={(k) => {
               setSelectedKendra(k);
               setActiveTab('sheet');
             }}
+            onNotify={(msg) => showToast(msg)}
           />
         )}
 
