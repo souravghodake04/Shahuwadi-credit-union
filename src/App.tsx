@@ -40,7 +40,7 @@ import {
   type SocietyDef,
 } from './types/patsanstha';
 import { parseRowsFromMatrix, sumDeductions } from './utils/csvParser';
-import { toMarathiDigits } from './utils/formatters';
+import { normalizeKendraKey, toMarathiDigits } from './utils/formatters';
 import * as XLSX from 'xlsx';
 import { exportToXlsx } from './utils/excelExport';
 import { KpiCards } from './components/KpiCards';
@@ -970,7 +970,11 @@ export function App() {
 
   const societyCountMr = toMarathiDigits(SOCIETIES.length + extraSocieties.length);
   const kendraCountMr = toMarathiDigits(
-    new Set([...DEFAULT_KENDRAS, ...stats.kendras]).size
+    new Set(
+      [...DEFAULT_KENDRAS, ...stats.kendras]
+        .map((k) => normalizeKendraKey(k))
+        .filter(Boolean)
+    ).size
   );
 
   return (

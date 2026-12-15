@@ -2,13 +2,13 @@ import { ArrowRight, MapPin, CheckCircle2, AlertTriangle, FileText } from 'lucid
 import type { PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
 import { sumDeductions } from '../utils/csvParser';
-import { formatINR, formatNumberIN } from '../utils/formatters';
+import { cleanKendraName, formatINR, formatNumberIN, normalizeKendraKey } from '../utils/formatters';
 import { exportKendraMatrixPdf } from '../utils/pdfExport';
 
 export const DEFAULT_KENDRAS = [
   'SHIVARE MANGAON',
   'BAMBAVADE',
-  'SHITTUR MALKPUR',
+  'SHITTUR MALKAPUR',
   'SARUD',
   'SHITTUR WARUN',
   'PARALE NINAI',
@@ -63,14 +63,15 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
   const map = new Map<string, { schools: Set<string>; stat: KendraStat }>();
 
   const ensureKendra = (kendraName: string) => {
-    const key = kendraName.trim();
+    const display = cleanKendraName(kendraName);
+    const key = normalizeKendraKey(display);
     if (!key) return null;
     let entry = map.get(key);
     if (!entry) {
       entry = {
         schools: new Set(),
         stat: {
-          kendra: key,
+          kendra: display,
           teacherCount: 0,
           schoolCount: 0,
           matchedCount: 0,
@@ -118,7 +119,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
   return (
     <div className="animate-fade-slide-up space-y-6">
       {/* Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
         {kendraStats.map((k) => {
           const pct = k.expectedTotal > 0 ? Math.min(100, (k.enteredTotal / k.expectedTotal) * 100) : 0;
           const isEmpty = k.teacherCount === 0;
@@ -129,7 +130,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
             <div
               key={k.kendra}
               onClick={() => onSelectKendra(k.kendra)}
-              className="group bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-5 shadow-sm hover:shadow-xl hover:-translate-y-0.5 hover:border-indigo-300 transition-all duration-200 cursor-pointer flex flex-col justify-between"
+              className="group bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-4 shadow-sm hover:shadow-xl hover:-translate-y-0.5 hover:border-indigo-300 transition-all duration-200 cursor-pointer flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -147,7 +148,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
                       isEmpty
                         ? 'bg-slate-100 text-slate-500'
                         : isFullyMatched
@@ -230,26 +231,30 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-slate-900 text-white">
-                <th className="px-3 py-3 text-left font-bold border-r border-slate-700">केंद्र</th>
-                <th className="px-3 py-3 text-center font-bold border-r border-slate-700">शिक्षक</th>
+                <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap w-12">अ नं</th>
+                <th className="px-3 py-3 text-left font-bold border-r border-slate-700 whitespace-nowrap">केंद्र</th>
+                <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap">शिक्षक</th>
                 {visibleSocieties.map((s) => (
-                  <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px]">
+                  <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px] whitespace-nowrap">
                     {s.shortName}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950">
+                <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950 whitespace-nowrap">
                   एकूण
                 </th>
-                <th className="px-3 py-3 text-right font-bold bg-amber-950/80">अपेक्षित कपात</th>
+                <th className="px-3 py-3 text-right font-bold bg-amber-950/80 whitespace-nowrap">अपेक्षित कपात</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {kendraStats.map((k) => (
+              {kendraStats.map((k, idx) => (
                 <tr
                   key={k.kendra}
                   onClick={() => onSelectKendra(k.kendra)}
                   className="hover:bg-indigo-50/50 cursor-pointer transition-colors"
                 >
+                  <td className="px-3 py-2.5 text-center font-semibold text-slate-600 border-r border-slate-200 tabular-nums">
+                    {idx + 1}
+                  </td>
                   <td className="px-3 py-2.5 font-bold text-indigo-700 border-r border-slate-200 whitespace-nowrap">
                     {k.kendra}
                   </td>

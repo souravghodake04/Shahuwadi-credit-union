@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { SOCIETIES, type PatsansthaRow, type SocietyDef } from '../types/patsanstha';
-import { formatINR, formatMarathiAmountInWords, formatNumberIN, toMarathiDigits } from './formatters';
+import { cleanKendraName, formatINR, formatMarathiAmountInWords, formatNumberIN, normalizeKendraKey, toMarathiDigits } from './formatters';
 
 function escapeHtml(text: string): string {
   return text
@@ -291,15 +291,6 @@ async function downloadHtmlAsPdf(
       return;
     }
 
-    const canvas = await html2canvas(target, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      useCORS: true,
-      width: pageWidthPx,
-      windowWidth: pageWidthPx,
-    });
-
-    const imgData = canvas.toDataURL('image/png');
     const pdf = new jsPDF({
       orientation,
       unit: 'mm',
@@ -312,19 +303,145 @@ async function downloadHtmlAsPdf(
     const marginY = 10;
     const contentWidth = pageW - marginX * 2;
     const usableHeight = pageH - marginY * 2;
-    const imgHeight = (canvas.height * contentWidth) / canvas.width;
+    const maxPageDomHeight = (usableHeight / contentWidth) * pageWidthPx;
 
-    let heightLeft = imgHeight;
-    let positionY = marginY;
+    const table = target.querySelector('table');
+    const tbody = table?.querySelector('tbody');
+    const bodyRows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
 
-    pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
-    heightLeft -= usableHeight;
+    // If everything fits on a single page or there's no multi-row table, render as a single page
+    if (target.scrollHeight <= maxPageDomHeight || !table || !tbody || bodyRows.length === 0) {
+      const canvas = await html2canvas(target, {
+        scale: 2,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        width: pageWidthPx,
+        windowWidth: pageWidthPx,
+      });
 
-    while (heightLeft > 0) {
-      positionY -= usableHeight;
-      pdf.addPage();
+      const imgData = canvas.toDataURL('image/png');
+      const imgHeight = (canvas.height * contentWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let positionY = marginY;
+
       pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
       heightLeft -= usableHeight;
+
+      while (heightLeft > 0) {
+        positionY -= usableHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
+        heightLeft -= usableHeight;
+      }
+    } else {
+      // Paginate row-by-row so every page repeats the document heading, meta bar, and table header
+      const docHeader = target.querySelector('.doc-header');
+      const metaBar = target.querySelector('.meta-bar');
+      const thead = table.querySelector('thead');
+      const tfoot = table.querySelector('tfoot');
+      const signFooter = target.querySelector('.sign-footer');
+
+      const headerHeight =
+        (docHeader ? docHeader.getBoundingClientRect().height + 14 : 0) +
+        (metaBar ? metaBar.getBoundingClientRect().height + 14 : 0) +
+        (thead ? thead.getBoundingClientRect().height : 0) +
+        20; // page-wrap vertical padding & safety buffer
+
+      const tfootHeight = tfoot ? tfoot.getBoundingClientRect().height : 0;
+      const signFooterHeight = signFooter ? signFooter.getBoundingClientRect().height + 48 : 0;
+      const rowHeights = bodyRows.map((tr) => tr.getBoundingClientRect().height);
+
+      const pageRowGroups: HTMLTableRowElement[][] = [];
+      let currentGroup: HTMLTableRowElement[] = [];
+      let currentHeight = headerHeight;
+
+      for (let i = 0; i < bodyRows.length; i++) {
+        const rh = rowHeights[i];
+        if (currentGroup.length > 0 && currentHeight + rh > maxPageDomHeight) {
+          pageRowGroups.push(currentGroup);
+          currentGroup = [bodyRows[i]];
+          currentHeight = headerHeight + rh;
+        } else {
+          currentGroup.push(bodyRows[i]);
+          currentHeight += rh;
+        }
+      }
+      if (currentGroup.length > 0) {
+        pageRowGroups.push(currentGroup);
+      }
+
+      // Check if tfoot + signFooter fit on the last page; if not, move last row or add a trailing page
+      const lastGroupHeight =
+        headerHeight +
+        pageRowGroups[pageRowGroups.length - 1].reduce(
+          (sum, tr) => sum + tr.getBoundingClientRect().height,
+          0
+        );
+      let footerOnSeparatePage = false;
+      if (lastGroupHeight + tfootHeight + signFooterHeight > maxPageDomHeight) {
+        const lastGroup = pageRowGroups[pageRowGroups.length - 1];
+        if (lastGroup.length > 1) {
+          const movedRow = lastGroup.pop()!;
+          pageRowGroups.push([movedRow]);
+        } else {
+          footerOnSeparatePage = true;
+        }
+      }
+
+      const totalPages = pageRowGroups.length + (footerOnSeparatePage ? 1 : 0);
+
+      for (let p = 0; p < totalPages; p++) {
+        const isLastPage = p === totalPages - 1;
+        const pageContainer = doc.createElement('div');
+        pageContainer.className = 'page-wrap';
+
+        if (docHeader) pageContainer.appendChild(docHeader.cloneNode(true));
+        if (metaBar) pageContainer.appendChild(metaBar.cloneNode(true));
+
+        const isFooterOnlyPage = footerOnSeparatePage && isLastPage;
+        const pageTable = doc.createElement('table');
+        if (thead) pageTable.appendChild(thead.cloneNode(true));
+
+        if (!isFooterOnlyPage) {
+          const pageTbody = doc.createElement('tbody');
+          for (const tr of pageRowGroups[p]) {
+            pageTbody.appendChild(tr.cloneNode(true));
+          }
+          pageTable.appendChild(pageTbody);
+        }
+
+        if (isLastPage && tfoot) {
+          pageTable.appendChild(tfoot.cloneNode(true));
+        }
+
+        if (!isFooterOnlyPage || tfoot) {
+          pageContainer.appendChild(pageTable);
+        }
+
+        if (isLastPage && signFooter) {
+          pageContainer.appendChild(signFooter.cloneNode(true));
+        }
+
+        doc.body.innerHTML = '';
+        doc.body.appendChild(pageContainer);
+
+        const canvas = await html2canvas(pageContainer, {
+          scale: 2,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          width: pageWidthPx,
+          windowWidth: pageWidthPx,
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const imgHeight = Math.min(usableHeight, (canvas.height * contentWidth) / canvas.width);
+
+        if (p > 0) {
+          pdf.addPage();
+        }
+        pdf.addImage(imgData, 'PNG', marginX, marginY, contentWidth, imgHeight);
+      }
     }
 
     const pdfBlob = pdf.output('blob');
@@ -461,7 +578,7 @@ export function exportSingleSocietyTotalPdf(
             (r, idx) => `
         <tr>
           <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
-          <td>${escapeHtml(r.kendra || '—')}</td>
+          <td>${escapeHtml(cleanKendraName(r.kendra) || '—')}</td>
           <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
           <td style="font-weight: 700;">${escapeHtml(r.teacherName || '—')}</td>
           <td class="right amount">${escapeHtml(
@@ -530,11 +647,34 @@ export function exportKendraMatrixPdf(
   monthYearLabel = 'जून २०२५'
 ) {
   const mainTitle = 'शाहूवाडी पतसंस्था कपात';
-  const totalTeachers = kendraStats.reduce((acc, k) => acc + k.teacherCount, 0);
-  const totalEntered = kendraStats.reduce((acc, k) => acc + k.enteredTotal, 0);
-  const totalExpected = kendraStats.reduce((acc, k) => acc + k.expectedTotal, 0);
+  const dedupedMap = new Map<string, KendraMatrixPdfRow>();
+  for (const row of kendraStats) {
+    const key = normalizeKendraKey(row.kendra);
+    if (!key) continue;
+    const existing = dedupedMap.get(key);
+    if (!existing) {
+      dedupedMap.set(key, {
+        ...row,
+        kendra: cleanKendraName(row.kendra),
+        societyTotals: [...row.societyTotals],
+      });
+    } else {
+      existing.teacherCount += row.teacherCount;
+      existing.expectedTotal += row.expectedTotal;
+      existing.enteredTotal += row.enteredTotal;
+      const maxLen = Math.max(existing.societyTotals.length, row.societyTotals.length);
+      for (let i = 0; i < maxLen; i++) {
+        existing.societyTotals[i] = (existing.societyTotals[i] ?? 0) + (row.societyTotals[i] ?? 0);
+      }
+    }
+  }
+  const uniqueKendraStats = Array.from(dedupedMap.values());
+
+  const totalTeachers = uniqueKendraStats.reduce((acc, k) => acc + k.teacherCount, 0);
+  const totalEntered = uniqueKendraStats.reduce((acc, k) => acc + k.enteredTotal, 0);
+  const totalExpected = uniqueKendraStats.reduce((acc, k) => acc + k.expectedTotal, 0);
   const societyGrand = visibleSocieties.map((s) =>
-    kendraStats.reduce((acc, k) => acc + (k.societyTotals[s.index] ?? 0), 0)
+    uniqueKendraStats.reduce((acc, k) => acc + (k.societyTotals[s.index] ?? 0), 0)
   );
 
   const societyHeaders = visibleSocieties
@@ -544,7 +684,7 @@ export function exportKendraMatrixPdf(
     )
     .join('');
 
-  const rowsHtml = kendraStats
+  const rowsHtml = uniqueKendraStats
     .map(
       (k, idx) => `
       <tr>
@@ -575,7 +715,7 @@ export function exportKendraMatrixPdf(
       <p class="subtitle">केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)</p>
     </div>
     <div class="meta-bar" style="font-size: 15px;">
-      <span>एकूण केंद्रे: <strong>${kendraStats.length}</strong> • एकूण शिक्षक: <strong>${totalTeachers}</strong></span>
+      <span>एकूण केंद्रे: <strong>${uniqueKendraStats.length}</strong> • एकूण शिक्षक: <strong>${totalTeachers}</strong></span>
       <span>महिना व वर्ष: <strong>${escapeHtml(monthYearLabel)}</strong></span>
     </div>
     <table>

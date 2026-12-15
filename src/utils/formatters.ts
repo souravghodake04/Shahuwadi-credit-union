@@ -78,3 +78,147 @@ export function formatMarathiAmountInWords(amount: number): string {
 
   return `${parts.join(' ')} रुपये फक्त`;
 }
+
+const KENDRA_ALIASES: Record<string, string> = {
+  'SHITTUR MALKAPUR': 'SHITTUR MALKPUR',
+  'SHIRALE MALKPUR': 'SHIRALE MALKAPUR',
+  'SHITTUR WAROON': 'SHITTUR WARUN',
+  'SHITTUR VARUN': 'SHITTUR WARUN',
+  BAMBAWADE: 'BAMBAVADE',
+  BAMBAVDE: 'BAMBAVADE',
+  BAMBAWDE: 'BAMBAVADE',
+  'SHIVRE MANGAON': 'SHIVARE MANGAON',
+  'PARLE NINAI': 'PARALE NINAI',
+  'YELWAN JUGAI': 'YELVAN JUGAI',
+  WIRALE: 'VIRALE',
+  VARUL: 'WARUL',
+  PISHAWI: 'PISHAVI',
+  KADVE: 'KADAVE',
+  MANJARI: 'MANJARE',
+  ANASKURA: 'ANUSKURA',
+  KARANJPHEN: 'KARANJFEN',
+  PANUNDHRE: 'PANUNDRE',
+  SONURALE: 'SONURLE',
+  BHEDASGAO: 'BHEDASGAON',
+  // Marathi (Devanagari) aliases for the 23 default Kendras
+  'शिवारे माणगाव': 'SHIVARE MANGAON',
+  'शिवरे माणगाव': 'SHIVARE MANGAON',
+  'बांबवडे': 'BAMBAVADE',
+  'शित्तूर मलकापूर': 'SHITTUR MALKPUR',
+  'शित्तूर मलकपूर': 'SHITTUR MALKPUR',
+  'सरूड': 'SARUD',
+  'सरुड': 'SARUD',
+  'शित्तूर वारुण': 'SHITTUR WARUN',
+  'शित्तूर वारूण': 'SHITTUR WARUN',
+  'परळे निनाई': 'PARALE NINAI',
+  'परले निनाई': 'PARALE NINAI',
+  'सोनुरले': 'SONURLE',
+  'सोनूर्ले': 'SONURLE',
+  'करंजफेण': 'KARANJFEN',
+  'शाहूवाडी': 'SHAHUWADI',
+  'मान': 'MAAN',
+  'माण': 'MAAN',
+  'पानंद्रे': 'PANUNDRE',
+  'पानुंद्रे': 'PANUNDRE',
+  'विरळे': 'VIRALE',
+  'विरले': 'VIRALE',
+  'येळवण जुगाई': 'YELVAN JUGAI',
+  'येलवण जुगाई': 'YELVAN JUGAI',
+  'वारूळ': 'WARUL',
+  'वारुळ': 'WARUL',
+  'पिशवी': 'PISHAVI',
+  'उदगिरी': 'UDGIRI',
+  'भेडसगाव': 'BHEDASGAON',
+  'मलकापूर': 'MALKAPUR',
+  'अनुस्कुरा': 'ANUSKURA',
+  'आंबा': 'AMBA',
+  'मांजरे': 'MANJARE',
+  'कडवे': 'KADAVE',
+  'शिराळे मलकापूर': 'SHIRALE MALKAPUR',
+  'शिराले मलकापूर': 'SHIRALE MALKAPUR',
+};
+
+/**
+ * Cleans a Kendra display name by stripping prefixes/suffixes and collapsing
+ * accidentally doubled names (e.g. "BAMBAVADE BAMBAVADE" -> "BAMBAVADE").
+ */
+export function cleanKendraName(name: string): string {
+  let cleaned = name
+    .trim()
+    .replace(/^(?:[\d०-९]+\s*[.)\-–—:]\s*)+/u, '')
+    .replace(/^(?:केंद्र|KENDRA)\s*[:\-–—.]?\s*/i, '')
+    .replace(/\s*[-–—]?\s*(?:एकूण|TOTAL)$/i, '')
+    .replace(/\s*[-–—]?\s*(?:केंद्र|KENDRA)$/i, '')
+    .replace(/\s*\(\s*[\d०-९]+\s*\)$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Strip redundant parenthesized repeat like "BAMBAVADE (BAMBAVADE)"
+  const parenMatch = cleaned.match(/^(.+?)\s*\(([^)]+)\)$/);
+  if (parenMatch && parenMatch[1].trim().toUpperCase() === parenMatch[2].trim().toUpperCase()) {
+    cleaned = parenMatch[1].trim();
+  }
+
+  // Deduplicate segments separated by punctuation (e.g. "A - A" or "A / A")
+  const sepParts = cleaned.split(/\s*[-–—/|,]\s*/).filter(Boolean);
+  if (sepParts.length > 1) {
+    const seenSegs = new Set<string>();
+    const uniqueSegs: string[] = [];
+    for (const part of sepParts) {
+      const upper = part.trim().toUpperCase();
+      if (!seenSegs.has(upper)) {
+        seenSegs.add(upper);
+        uniqueSegs.push(part.trim());
+      }
+    }
+    cleaned = uniqueSegs.join(' - ');
+  }
+
+  // Collapse consecutive duplicate words (e.g. "BAMBAVADE BAMBAVADE", "SHIVARE SHIVARE MANGAON")
+  const rawWords = cleaned.split(' ').filter(Boolean);
+  const dedupedWords: string[] = [];
+  for (const w of rawWords) {
+    const prev = dedupedWords[dedupedWords.length - 1];
+    if (!prev || prev.toUpperCase() !== w.toUpperCase()) {
+      dedupedWords.push(w);
+    }
+  }
+  cleaned = dedupedWords.join(' ');
+
+  // Collapse identical repeated multi-word halves (e.g. "SHIVARE MANGAON SHIVARE MANGAON")
+  const words = cleaned.split(' ').filter(Boolean);
+  if (words.length >= 2 && words.length % 2 === 0) {
+    const half = words.length / 2;
+    const firstHalf = words.slice(0, half).join(' ').toUpperCase();
+    const secondHalf = words.slice(half).join(' ').toUpperCase();
+    if (firstHalf === secondHalf) {
+      cleaned = words.slice(0, half).join(' ');
+    }
+  }
+
+  return cleaned;
+}
+
+/**
+ * Returns a canonical uppercase key for a Kendra name so spelling/spacing
+ * variants never create duplicate rows in summaries or PDFs.
+ */
+export function normalizeKendraKey(name: string): string {
+  const cleaned = cleanKendraName(name)
+    .toUpperCase()
+    .replace(/[-–—_.,/()]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (
+    !cleaned ||
+    cleaned === 'ALL' ||
+    cleaned === 'सर्व केंद्रे' ||
+    cleaned === 'SUB TOTAL' ||
+    cleaned === 'GRAND TOTAL'
+  ) {
+    return '';
+  }
+
+  return KENDRA_ALIASES[cleaned] ?? cleaned;
+}
