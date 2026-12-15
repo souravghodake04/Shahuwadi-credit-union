@@ -8,7 +8,7 @@ import { exportKendraMatrixPdf } from '../utils/pdfExport';
 export const DEFAULT_KENDRAS = [
   'SHIVARE MANGAON',
   'BAMBAVADE',
-  'SHITTUR MALKAPUR',
+  'SHITTUR MALKPUR',
   'SARUD',
   'SHITTUR WARUN',
   'PARALE NINAI',
@@ -17,7 +17,6 @@ export const DEFAULT_KENDRAS = [
   'SHAHUWADI',
   'MAAN',
   'PANUNDRE',
-  'YELVAN JUGAI',
   'VIRALE',
   'WARUL',
   'PISHAVI',
@@ -29,6 +28,7 @@ export const DEFAULT_KENDRAS = [
   'MANJARE',
   'KADAVE',
   'SHIRALE MALKAPUR',
+  'YELVAN JUGAI',
 ] as const;
 
 interface KendraSummaryViewProps {
