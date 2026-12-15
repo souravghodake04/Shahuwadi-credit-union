@@ -18,6 +18,7 @@ export const DEFAULT_KENDRAS = [
   'MAAN',
   'PANUNDRE',
   'VIRALE',
+  'YELVAN JUGAI',
   'WARUL',
   'PISHAVI',
   'UDGIRI',
@@ -28,7 +29,6 @@ export const DEFAULT_KENDRAS = [
   'MANJARE',
   'KADAVE',
   'SHIRALE MALKAPUR',
-  'YELVAN JUGAI',
 ] as const;
 
 interface KendraSummaryViewProps {
