@@ -3,7 +3,6 @@ import {
   Upload,
   Download,
   RotateCcw,
-  UserPlus,
   Table2,
   LayoutGrid,
   Landmark,
@@ -384,7 +383,6 @@ export function App() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'matched' | 'mismatched'>('all');
 
   const [editingRow, setEditingRow] = useState<PatsansthaRow | null>(null);
-  const [isAddingNew, setIsAddingNew] = useState(false);
   const [isUserAccessOpen, setIsUserAccessOpen] = useState(false);
   const [pendingExcelUpload, setPendingExcelUpload] = useState<{
     file: File;
@@ -1428,17 +1426,17 @@ export function App() {
         {activeTab === 'sheet' && stats.totalTeachers === 0 && (
           <div className="animate-fade-slide-up relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-200/50 p-8 sm:p-12 text-center max-w-2xl mx-auto">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 ring-4 ring-blue-50">
-              <UserPlus className="w-8 h-8" />
+              <Upload className="w-8 h-8" />
             </div>
             <h2 className="mt-5 text-2xl font-extrabold text-slate-900 tracking-tight">
               नवीन पतसंस्था कपात नोंद सुरू करा
             </h2>
             <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto">
-              सध्या शीट रिकामी आहे. तुम्ही थेट नवीन शिक्षक जोडू शकता किंवा तुमची Excel / CSV फाइल अपलोड करू शकता.
+              सध्या शीट रिकामी आहे. तुमची Excel / CSV फाइल अपलोड करून कपात नोंद सुरू करा.
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-600">
               <span className="px-3 py-1 rounded-full bg-slate-50 border border-slate-200">
-                १. नवीन शिक्षक जोडा
+                १. Excel / CSV अपलोड
               </span>
               <span className="text-slate-400">→</span>
               <span className="px-3 py-1 rounded-full bg-slate-50 border border-slate-200">
@@ -1451,27 +1449,17 @@ export function App() {
             </div>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               {canFullEdit ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setIsAddingNew(true)}
-                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
-                  >
-                    <UserPlus className="w-4 h-4" />
-                    नवीन शिक्षक जोडा
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-6 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-all cursor-pointer"
-                  >
-                    <Upload className="w-4 h-4 text-blue-600" />
-                    Excel / CSV अपलोड करा
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  Excel / CSV अपलोड करा
+                </button>
               ) : (
                 <p className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
-                  या महिन्यात नवीन शीट किंवा शिक्षक जोडण्यासाठी अ‍ॅडमिनची परवानगी आवश्यक आहे.
+                  या महिन्यात नवीन शीट जोडण्यासाठी अ‍ॅडमिनची परवानगी आवश्यक आहे.
                 </p>
               )}
             </div>
@@ -1622,23 +1610,6 @@ export function App() {
           canFullEdit={canFullEdit}
           isAdmin={effectiveRole === 'admin'}
           onClose={() => setEditingRow(null)}
-          onSaveExisting={handleSaveRowModal}
-          onAddNew={handleAddNewTeacher}
-          onDelete={handleDeleteTeacher}
-        />
-      )}
-
-      {/* Add New Teacher Modal */}
-      {isAddingNew && (
-        <TeacherEditModal
-          row={null}
-          isNew
-          societyNames={societyNames}
-          extraSocieties={extraSocieties}
-          hiddenSocieties={hiddenSocieties}
-          kendras={stats.kendras}
-          monthLabel={activeMonthYearLabel}
-          onClose={() => setIsAddingNew(false)}
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
           onDelete={handleDeleteTeacher}
