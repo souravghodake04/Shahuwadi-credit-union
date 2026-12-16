@@ -153,21 +153,28 @@ export function cleanKendraName(name: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Strip redundant parenthesized repeat like "BAMBAVADE (BAMBAVADE)"
+  // Strip redundant parenthesized repeat like "BAMBAVADE (BAMBAVADE)" or "BAMBAVADE (बांबवडे)"
   const parenMatch = cleaned.match(/^(.+?)\s*\(([^)]+)\)$/);
-  if (parenMatch && parenMatch[1].trim().toUpperCase() === parenMatch[2].trim().toUpperCase()) {
-    cleaned = parenMatch[1].trim();
+  if (parenMatch) {
+    const p1 = parenMatch[1].trim().toUpperCase();
+    const p2 = parenMatch[2].trim().toUpperCase();
+    const k1 = KENDRA_ALIASES[p1] ?? p1;
+    const k2 = KENDRA_ALIASES[p2] ?? p2;
+    if (k1 === k2) {
+      cleaned = parenMatch[1].trim();
+    }
   }
 
-  // Deduplicate segments separated by punctuation (e.g. "A - A" or "A / A")
+  // Deduplicate segments separated by punctuation (e.g. "A - A" or "बांबवडे - BAMBAVADE")
   const sepParts = cleaned.split(/\s*[-–—/|,]\s*/).filter(Boolean);
   if (sepParts.length > 1) {
     const seenSegs = new Set<string>();
     const uniqueSegs: string[] = [];
     for (const part of sepParts) {
       const upper = part.trim().toUpperCase();
-      if (!seenSegs.has(upper)) {
-        seenSegs.add(upper);
+      const canonical = KENDRA_ALIASES[upper] ?? upper;
+      if (!seenSegs.has(canonical)) {
+        seenSegs.add(canonical);
         uniqueSegs.push(part.trim());
       }
     }
