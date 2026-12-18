@@ -2,23 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Upload,
   Download,
-  RotateCcw,
   Table2,
   LayoutGrid,
   Landmark,
   CheckCircle2,
   AlertCircle,
-  Cloud,
-  CloudOff,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Check,
   CalendarDays,
   LogOut,
   User,
   Users,
-  ShieldCheck,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from './firebase';
@@ -391,9 +385,6 @@ export function App() {
   const [societyMenuOpen, setSocietyMenuOpen] = useState(false);
   const societyMenuRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [cloudStatus, setCloudStatus] = useState<'unconfigured' | 'syncing' | 'synced' | 'error'>(
-    isFirebaseConfigured ? 'syncing' : 'unconfigured',
-  );
   const hasLoadedCloudRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -448,13 +439,11 @@ export function App() {
         }
         if (cancelled) return;
         hasLoadedCloudRef.current = true;
-        setCloudStatus('synced');
       })
       .catch((err: unknown) => {
         console.error('Firestore initial sync failed:', err);
         if (cancelled) return;
         hasLoadedCloudRef.current = true;
-        setCloudStatus('error');
         const msg = err instanceof Error ? err.message : String(err);
         setToast({
           text: `Firebase त्रुटी: ${msg}`,
@@ -483,16 +472,13 @@ export function App() {
 
     if (!isFirebaseConfigured || !hasLoadedCloudRef.current) return;
 
-    setCloudStatus('syncing');
     const monthToSave = activeMonth;
     const yearToSave = activeYear;
     const payloadToSave = monthsData[monthToSave];
     const timer = window.setTimeout(() => {
       saveTallySheetToCloud(payloadToSave, monthToSave, yearToSave)
-        .then(() => setCloudStatus('synced'))
         .catch((err) => {
           console.error('Firestore save failed:', err);
-          setCloudStatus('error');
           setToast({
             text: 'Firestore मध्ये डेटा सेव्ह करताना त्रुटी आली. कृपया Firestore Rules तपासा.',
             type: 'error',
@@ -871,15 +857,12 @@ export function App() {
     showToast(`"${payload.metadata.sourceName}" मधून ${teacherCount} शिक्षकांचा डेटा यशस्वीरित्या अपलोड झाला!`);
   };
 
-  const handleResetToDefault = () => {
-    setDataState(createEmptyState(activeMonth));
-    setSelectedKendra('ALL');
-    setSearchQuery('');
-    setStatusFilter('all');
-    showToast('या महिन्याचा डेटा साफ केला आहे.');
-  };
-
   const handleAddUser = (newUser: Omit<AppUser, 'id' | 'createdAt'>) => {
+    const hasAdmin = users.some((u) => u.role === 'admin');
+    if (newUser.role === 'admin' && hasAdmin) {
+      showToast('अ‍ॅडमिन खाते आधीच नोंदणीकृत आहे. फक्त एकच अ‍ॅडमिन असू शकतो.', 'error');
+      return;
+    }
     const created: AppUser = {
       ...newUser,
       id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -919,6 +902,13 @@ export function App() {
   };
 
   const handleChangeUserRole = (userId: string, role: UserRole) => {
+    if (
+      role === 'admin' &&
+      users.some((u) => u.role === 'admin' && u.id !== userId)
+    ) {
+      showToast('अ‍ॅडमिन खाते आधीच अस्तित्वात आहे. फक्त एकच अ‍ॅडमिन असू शकतो.', 'error');
+      return;
+    }
     setUsers((prev) =>
       prev.map((u) => (u.id === userId ? { ...u, role } : u))
     );
@@ -1003,39 +993,6 @@ export function App() {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border backdrop-blur-md ${
-                  cloudStatus === 'synced'
-                    ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30'
-                    : cloudStatus === 'syncing'
-                      ? 'bg-sky-500/15 text-sky-200 border-sky-400/30'
-                      : cloudStatus === 'error'
-                        ? 'bg-rose-500/15 text-rose-200 border-rose-400/30'
-                        : 'bg-white/10 text-slate-300 border-white/15'
-                }`}
-                title={
-                  cloudStatus === 'unconfigured'
-                    ? '.env.local मध्ये Firebase keys टाका'
-                    : 'Firebase Firestore Sync Status'
-                }
-              >
-                {cloudStatus === 'synced' && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                )}
-                {cloudStatus === 'unconfigured' || cloudStatus === 'error' ? (
-                  <CloudOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Cloud className="w-3.5 h-3.5" />
-                )}
-                {cloudStatus === 'synced'
-                  ? 'Firebase जोडलेले'
-                  : cloudStatus === 'syncing'
-                    ? 'Sync होत आहे...'
-                    : cloudStatus === 'error'
-                      ? 'Firebase त्रुटी'
-                      : 'Firebase Config बाकी'}
-              </span>
-
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1077,18 +1034,6 @@ export function App() {
                 Excel डाउनलोड ({activeMonthName} {toMarathiDigits(activeYear)})
               </button>
 
-              {canFullEdit && (dataState.isModified || dataState.rows.length > 0) && (
-                <button
-                  type="button"
-                  onClick={handleResetToDefault}
-                  className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="मूळ Excel डेटावर परत जा"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  रीसेट
-                </button>
-              )}
-
               {session.role === 'admin' && (
                 <button
                   type="button"
@@ -1107,19 +1052,17 @@ export function App() {
               )}
 
               <span
-                title={session.email ? `${session.displayName} (${session.email})` : session.displayName}
-                className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border max-w-full truncate ${
-                  session.role === 'admin'
-                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/30'
-                    : 'bg-cyan-500/20 text-cyan-200 border-cyan-400/30'
-                }`}
+                title={
+                  session.email
+                    ? `${session.displayName} (${session.email})`
+                    : `${session.displayName} (@${session.username})`
+                }
+                className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border bg-white/10 text-cyan-100 border-white/20 max-w-full truncate"
               >
-                {session.role === 'admin' ? (
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                ) : (
-                  <User className="w-3.5 h-3.5" />
-                )}
-                {session.role === 'admin' ? 'Admin' : 'User'}: {session.email || session.username}
+                <User className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                <span className="truncate">
+                  {session.displayName || session.email || session.username}
+                </span>
               </span>
 
               <button
@@ -1177,7 +1120,7 @@ export function App() {
                 setActiveTab('sheet');
                 setSocietyMenuOpen(false);
               }}
-              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+              className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'sheet'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
@@ -1192,7 +1135,7 @@ export function App() {
                 setActiveTab('kendras');
                 setSocietyMenuOpen(false);
               }}
-              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+              className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'kendras'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
@@ -1215,7 +1158,7 @@ export function App() {
                     setActiveTab('societies');
                     setSocietyMenuOpen(false);
                   }}
-                  className={`flex-1 lg:flex-initial justify-center pl-3 sm:pl-3.5 pr-2 sm:pr-2.5 py-2 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer rounded-l-xl whitespace-nowrap ${
+                  className={`flex-1 lg:flex-initial justify-center text-center pl-3 sm:pl-3.5 pr-2 sm:pr-2.5 py-2 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer rounded-l-xl whitespace-nowrap ${
                     activeTab === 'societies' || activeTab === 'other_deductions'
                       ? 'text-white'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1336,7 +1279,7 @@ export function App() {
                 setActiveTab('months');
                 setSocietyMenuOpen(false);
               }}
-              className={`w-full lg:w-auto justify-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+              className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'months'
                   ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
@@ -1347,54 +1290,8 @@ export function App() {
             </button>
           </div>
 
-          {/* Attractive & Easy Year + Month Switcher */}
+          {/* Month & Year Switcher */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto self-start lg:self-auto bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
-            {/* Year Quick Stepper + Select */}
-            <div className="flex items-center gap-0.5 rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white px-1 py-1 shadow-xs">
-              <button
-                type="button"
-                disabled={YEARS.indexOf(activeYear as (typeof YEARS)[number]) <= 0}
-                onClick={() => {
-                  const idx = YEARS.indexOf(activeYear as (typeof YEARS)[number]);
-                  if (idx > 0) handleChangeYear(YEARS[idx - 1]);
-                }}
-                title="मागील वर्ष"
-                className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <select
-                id="active-year-select"
-                aria-label="वर्ष निवडा"
-                value={activeYear}
-                onChange={(e) => handleChangeYear(Number(e.target.value))}
-                className="bg-transparent text-white text-xs sm:text-sm font-extrabold px-1.5 py-0.5 focus:outline-none cursor-pointer"
-              >
-                {YEARS.map((yr) => (
-                  <option key={yr} value={yr} className="text-slate-900 bg-white font-bold">
-                    {toMarathiDigits(yr)} ({yr})
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={
-                  YEARS.indexOf(activeYear as (typeof YEARS)[number]) >=
-                  YEARS.length - 1
-                }
-                onClick={() => {
-                  const idx = YEARS.indexOf(activeYear as (typeof YEARS)[number]);
-                  if (idx >= 0 && idx < YEARS.length - 1) {
-                    handleChangeYear(YEARS[idx + 1]);
-                  }
-                }}
-                title="पुढील वर्ष"
-                className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
             {/* Month Select */}
             <div className="flex-1 sm:flex-none flex items-center gap-1.5 rounded-xl bg-blue-50/80 border border-blue-200/70 px-2.5 py-1.5">
               <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
@@ -1415,6 +1312,24 @@ export function App() {
                 {MONTHS.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.number}. {m.nameMr} ({m.nameEn})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Year Select */}
+            <div className="flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/90 px-2.5 py-1.5">
+              <CalendarDays className="w-4 h-4 text-slate-600 shrink-0" />
+              <select
+                id="active-year-select"
+                aria-label="वर्ष निवडा"
+                value={activeYear}
+                onChange={(e) => handleChangeYear(Number(e.target.value))}
+                className="bg-transparent text-xs sm:text-sm font-extrabold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {YEARS.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {toMarathiDigits(yr)} ({yr})
                   </option>
                 ))}
               </select>

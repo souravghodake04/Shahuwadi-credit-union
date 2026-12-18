@@ -13,8 +13,6 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
-import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 import type { AppUser, AuthSession, UserRole } from '../types/auth';
 
 type AuthMode = 'login' | 'register' | 'forgot';
@@ -52,7 +50,6 @@ export function LoginScreen({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   // Register fields
   const [regName, setRegName] = useState('');
@@ -134,76 +131,6 @@ export function LoginScreen({
     });
   };
 
-  const handleGoogleLogin = async () => {
-    setError('');
-    setSuccess('');
-
-    if (!isFirebaseConfigured || !auth) {
-      setError('Google लॉगिनसाठी Firebase कॉन्फिगरेशन उपलब्ध नाही.');
-      return;
-    }
-
-    setGoogleLoading(true);
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      const fbUser = result.user;
-      const email = (fbUser.email ?? '').toLowerCase();
-      const existing = users.find(
-        (u) => u.email && u.email.toLowerCase() === email
-      );
-
-      if (existing && !existing.active) {
-        setError('तुमचे खाते अ‍ॅडमिनने बंद (False) केले आहे.');
-        return;
-      }
-
-      if (!existing) {
-        const autoUsername = email.split('@')[0] || `user_${Date.now()}`;
-        const autoDisplayName = fbUser.displayName ?? autoUsername;
-        onRegister({
-          displayName: autoDisplayName,
-          username: autoUsername,
-          email: fbUser.email ?? undefined,
-          password: Math.random().toString(36).slice(2, 10),
-          role: 'user',
-          active: true,
-        });
-        onLogin({
-          userId: fbUser.uid,
-          username: autoUsername,
-          email: fbUser.email ?? undefined,
-          displayName: autoDisplayName,
-          role: 'user',
-        });
-        return;
-      }
-
-      onLogin({
-        userId: existing.id,
-        username: existing.username,
-        email: fbUser.email ?? existing.email,
-        displayName: existing.displayName,
-        role: existing.role,
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('popup-closed-by-user')) {
-        setError('Google लॉगिन विंडो बंद केली गेली.');
-      } else if (
-        msg.includes('operation-not-allowed') ||
-        msg.includes('configuration-not-found')
-      ) {
-        setError(
-          'Firebase मध्ये Google Sign-In सुरू नाही — कृपया वर ईमेल आणि पासवर्डने लॉगिन करा.'
-        );
-      } else {
-        setError(`Gmail लॉगिन त्रुटी: ${msg}`);
-      }
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -212,6 +139,11 @@ export function LoginScreen({
     const cleanName = regName.trim();
     const cleanUser = regUsername.trim().toLowerCase();
     const cleanEmail = regEmail.trim().toLowerCase();
+    const hasAdmin = users.some((u) => u.role === 'admin');
+    if (regRole === 'admin' && hasAdmin) {
+      setError('अ‍ॅडमिन खाते आधीच नोंदणीकृत आहे. फक्त एकच अ‍ॅडमिन नोंदणी करता येते.');
+      return;
+    }
     if (!cleanName || !cleanUser || !cleanEmail) {
       setError('कृपया सर्व आवश्यक माहिती भरा.');
       return;
@@ -347,28 +279,28 @@ export function LoginScreen({
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-dvh bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center px-4 py-3 relative overflow-x-hidden overflow-y-auto">
       <div className="pointer-events-none absolute -top-36 -right-36 w-96 h-96 rounded-full bg-blue-500/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-36 -left-36 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl" />
 
-      <div className="relative w-full max-w-[410px] animate-fade-slide-up">
+      <div className="relative w-full max-w-[400px] animate-fade-slide-up my-auto">
         {/* Clean Brand Header */}
-        <div className="text-center mb-6">
-          <div className="w-24 h-28 sm:w-28 sm:h-32 mx-auto rounded-2xl overflow-hidden shadow-xl shadow-amber-500/25 ring-2 ring-amber-400/60 mb-3.5 bg-white">
+        <div className="text-center mb-3.5">
+          <div className="w-20 h-24 sm:w-24 sm:h-28 mx-auto rounded-2xl overflow-hidden shadow-xl shadow-amber-500/25 ring-2 ring-amber-400/60 mb-2.5 bg-white">
             <img
               src="/shahu-maharaj-login.jpg"
               alt="राजर्षी शाहू महाराज"
               className="w-full h-full object-cover object-top"
             />
           </div>
-          <h1 className="font-brand text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent">
+          <h1 className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent">
             शाहूवाडी पतसंस्था कपात
           </h1>
         </div>
 
         {/* Clean Professional Card */}
-        <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-8">
-          <div className="mb-5">
+        <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-5 sm:p-6">
+          <div className="mb-3.5">
             <h2 className="text-lg font-extrabold text-slate-900">
               {mode === 'login'
                 ? 'लॉगिन करा'
@@ -401,7 +333,7 @@ export function LoginScreen({
           {/* LOGIN */}
           {mode === 'login' && (
             <>
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <form onSubmit={handleLoginSubmit} className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label className="text-xs font-bold text-slate-700">
@@ -471,28 +403,7 @@ export function LoginScreen({
                 </button>
               </form>
 
-              <div className="my-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-[11px] font-medium text-slate-400">किंवा</span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <button
-                type="button"
-                disabled={googleLoading}
-                onClick={() => void handleGoogleLogin()}
-                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2.5 transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    fill="#EA4335"
-                    d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"
-                  />
-                </svg>
-                {googleLoading ? 'जोडत आहे...' : 'Gmail ने लॉगिन करा'}
-              </button>
-
-              <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                 <span className="text-slate-500">
                   नवीन आहात?{' '}
                   <button
@@ -503,33 +414,6 @@ export function LoginScreen({
                     नोंदणी करा
                   </button>
                 </span>
-
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIdentifier('admin@gmail.com');
-                      setPassword('admin123');
-                      setError('');
-                    }}
-                    className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
-                    title="admin@gmail.com / admin123"
-                  >
-                    Admin
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIdentifier('user@gmail.com');
-                      setPassword('user123');
-                      setError('');
-                    }}
-                    className="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold cursor-pointer"
-                    title="user@gmail.com / user123"
-                  >
-                    User
-                  </button>
-                </div>
               </div>
             </>
           )}
@@ -588,12 +472,14 @@ export function LoginScreen({
                       खाते प्रकार
                     </label>
                     <select
-                      value={regRole}
+                      value={users.some((u) => u.role === 'admin') && regRole === 'admin' ? 'user' : regRole}
                       onChange={(e) => setRegRole(e.target.value as UserRole)}
                       className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                     >
                       <option value="user">User</option>
-                      <option value="admin">Admin</option>
+                      {!users.some((u) => u.role === 'admin') && (
+                        <option value="admin">Admin</option>
+                      )}
                     </select>
                   </div>
                 </div>

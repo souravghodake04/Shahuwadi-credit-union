@@ -6,8 +6,6 @@ import {
   ArrowRight,
   Users,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import {
@@ -36,8 +34,6 @@ interface MonthlySummaryViewProps {
 
 export function MonthlySummaryView({
   year = 2025,
-  years = [2024, 2025, 2026, 2027, 2028, 2029, 2030],
-  onChangeYear,
   activeMonth,
   monthsData,
   onSelectMonth,
@@ -168,38 +164,6 @@ export function MonthlySummaryView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-            {onChangeYear && (
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-900 text-white shadow-sm">
-                <button
-                  type="button"
-                  disabled={years.indexOf(year) <= 0}
-                  onClick={() => {
-                    const idx = years.indexOf(year);
-                    if (idx > 0) onChangeYear(years[idx - 1]);
-                  }}
-                  title="मागील वर्ष"
-                  className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2 text-xs font-extrabold tracking-wide tabular-nums">
-                  {toMarathiDigits(year)} ({year})
-                </span>
-                <button
-                  type="button"
-                  disabled={years.indexOf(year) === -1 || years.indexOf(year) >= years.length - 1}
-                  onClick={() => {
-                    const idx = years.indexOf(year);
-                    if (idx >= 0 && idx < years.length - 1) onChangeYear(years[idx + 1]);
-                  }}
-                  title="पुढील वर्ष"
-                  className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
             <button
               type="button"
               onClick={handleExportCsv}
@@ -263,7 +227,7 @@ export function MonthlySummaryView({
         </div>
 
         {/* 12 Month Cards Grid */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5">
           {monthStats.map((item) => {
             const isActive = item.month.id === activeMonth;
             const sharePct =
@@ -275,7 +239,7 @@ export function MonthlySummaryView({
               <div
                 key={item.month.id}
                 onClick={() => onSelectMonth(item.month.id)}
-                className={`group relative rounded-2xl border p-4 transition-all duration-200 cursor-pointer ${
+                className={`group relative rounded-2xl border p-3.5 transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-500/20 shadow-md'
                     : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md hover:-translate-y-0.5'

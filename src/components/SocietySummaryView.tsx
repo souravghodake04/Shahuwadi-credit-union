@@ -292,7 +292,7 @@ export function SocietySummaryView({
           </div>
         )}
 
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-start">
           {visibleStats.map((item) => {
             const sharePct = grandEntered > 0 ? (item.total / grandEntered) * 100 : 0;
             const hasContributors = item.contributors.length > 0;

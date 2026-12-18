@@ -288,12 +288,14 @@ export function UserAccessModal({
               </div>
               <div className="flex items-center gap-2">
                 <select
-                  value={role}
+                  value={users.some((u) => u.role === 'admin') && role === 'admin' ? 'user' : role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
                   className="px-2.5 py-2 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
                   <option value="user">User</option>
-                  <option value="admin">Admin</option>
+                  {!users.some((u) => u.role === 'admin') && (
+                    <option value="admin">Admin</option>
+                  )}
                 </select>
                 <button
                   type="submit"
