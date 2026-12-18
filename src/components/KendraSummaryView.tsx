@@ -130,7 +130,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
             <div
               key={k.kendra}
               onClick={() => onSelectKendra(k.kendra)}
-              className="group bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/80 p-3 shadow-sm hover:shadow-xl hover:-translate-y-0.5 hover:border-indigo-300 transition-all duration-200 cursor-pointer flex flex-col justify-between min-w-0"
+              className="group bg-[#dde6f2]/95 backdrop-blur-xs rounded-2xl border border-indigo-200/80 p-3 shadow-sm hover:shadow-xl hover:-translate-y-0.5 hover:border-indigo-400 transition-all duration-200 cursor-pointer flex flex-col justify-between min-w-0"
             >
               <div>
                 <div className="flex items-start justify-between gap-1.5">
@@ -213,8 +213,8 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
       </div>
 
       {/* Detailed Kendra Matrix Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#dde6f2] rounded-2xl border border-indigo-200/80 shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-indigo-200/80 bg-[#d4dfee] flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-bold text-slate-900 text-sm">
             केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)
           </h3>
@@ -233,7 +233,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
         <div className="tally-scroll overflow-x-auto">
           <table className="w-full border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-900 text-white">
+              <tr className="bg-slate-800 text-slate-100 border-b-2 border-slate-700">
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap w-12">अ नं</th>
                 <th className="px-3 py-3 text-left font-bold border-r border-slate-700 whitespace-nowrap">केंद्र</th>
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap">शिक्षक</th>
@@ -242,10 +242,10 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
                     {s.shortName}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-950 whitespace-nowrap">
+                <th className="px-3 py-3 text-right font-bold border-r border-slate-700 bg-indigo-900/90 text-indigo-100 whitespace-nowrap">
                   एकूण
                 </th>
-                <th className="px-3 py-3 text-right font-bold bg-amber-950/80 whitespace-nowrap">अपेक्षित कपात</th>
+                <th className="px-3 py-3 text-right font-bold bg-amber-900/80 text-amber-100 whitespace-nowrap">अपेक्षित कपात</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">

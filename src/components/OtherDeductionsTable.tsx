@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -145,7 +145,7 @@ export function OtherDeductionsTable({
     <div className="animate-fade-slide-up space-y-4">
       {/* Header & Controls (only when rows exist, matching मुख्य Excel शीट) */}
       {rows.length > 0 && (
-        <div className="bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm">
+        <div className="bg-[#dde6f2]/95 backdrop-blur-xs rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-600/20 shrink-0">
@@ -169,7 +169,7 @@ export function OtherDeductionsTable({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="शाळा किंवा शिक्षक शोधा..."
-                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-full sm:w-52 transition-colors"
+                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-[#dde6f2] focus:border-blue-500 focus:outline-none w-full sm:w-52 transition-colors"
                 />
               </div>
 
@@ -222,7 +222,7 @@ export function OtherDeductionsTable({
 
       {/* Editable Table or Empty State matching नवीन शिक्षक */}
       {rows.length === 0 ? (
-        <div className="animate-fade-slide-up relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-200/50 p-8 sm:p-12 text-center max-w-2xl mx-auto">
+        <div className="animate-fade-slide-up relative overflow-hidden bg-[#dde6f2] rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-200/50 p-8 sm:p-12 text-center max-w-2xl mx-auto">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 ring-4 ring-blue-50">
             <UserPlus className="w-8 h-8" />
           </div>
@@ -257,7 +257,7 @@ export function OtherDeductionsTable({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="bg-[#dde6f2] rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
           <div className="tally-scroll overflow-x-auto max-h-[68vh]">
             <table className="w-full border-collapse text-xs">
               <thead className="sticky top-0 z-20">
@@ -328,7 +328,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="१"
-                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-medium text-slate-700"
+                            className="w-full text-center px-1.5 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-[#dde6f2] bg-transparent focus:outline-none tabular-nums font-medium text-slate-700"
                           />
                         </td>
 
@@ -344,7 +344,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शाळेचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none text-slate-800"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-[#dde6f2] bg-transparent focus:outline-none text-slate-800"
                           />
                         </td>
 
@@ -360,7 +360,7 @@ export function OtherDeductionsTable({
                               }))
                             }
                             placeholder="शिक्षकाचे नाव भरा..."
-                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none font-semibold text-slate-900"
+                            className="w-full px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-[#dde6f2] bg-transparent focus:outline-none font-semibold text-slate-900"
                           />
                         </td>
 
@@ -390,7 +390,7 @@ export function OtherDeductionsTable({
                                     return { ...r, deductions: next };
                                   });
                                 }}
-                                className={`w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent focus:outline-none tabular-nums ${
+                                className={`w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-[#dde6f2] bg-transparent focus:outline-none tabular-nums ${
                                   val > 0
                                     ? 'font-bold text-slate-900'
                                     : 'text-slate-400'
@@ -453,7 +453,7 @@ export function OtherDeductionsTable({
                                   expectedTotal: nextExpected,
                                 }));
                               }}
-                              className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-white bg-transparent focus:outline-none tabular-nums font-bold text-slate-900 disabled:hover:border-transparent"
+                              className="w-full text-right px-2 py-1.5 rounded-md border border-transparent hover:border-amber-300 focus:border-amber-500 focus:bg-[#dde6f2] bg-transparent focus:outline-none tabular-nums font-bold text-slate-900 disabled:hover:border-transparent"
                             />
                           )}
                         </td>

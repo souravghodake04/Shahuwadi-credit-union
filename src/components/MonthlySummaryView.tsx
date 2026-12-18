@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+﻿import { useMemo } from 'react';
 import {
   CalendarDays,
   IndianRupee,
@@ -147,7 +147,7 @@ export function MonthlySummaryView({
   return (
     <div className="animate-fade-slide-up space-y-6">
       {/* Annual Summary Header Card */}
-      <div className="bg-white/95 backdrop-blur-xs rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-md shadow-slate-200/40">
+      <div className="bg-[#dde6f2]/95 backdrop-blur-xs rounded-3xl border border-indigo-200/80 p-5 sm:p-6 shadow-md shadow-slate-900/5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="flex items-start gap-3.5">
             <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-600/20 shrink-0">
@@ -177,14 +177,14 @@ export function MonthlySummaryView({
 
         {/* Annual KPI Strip */}
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-blue-950 text-white shadow-sm">
-            <p className="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider">
+          <div className="p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 text-slate-900 shadow-2xs">
+            <p className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">
               वार्षिक एकूण खर्च (१२ महिने)
             </p>
-            <p className="mt-1.5 text-2xl font-extrabold tabular-nums">
+            <p className="mt-1.5 text-2xl font-extrabold text-indigo-950 tabular-nums">
               {formatINR(annualTotals.totalSpent)}
             </p>
-            <p className="mt-1 text-[11px] text-slate-300">
+            <p className="mt-1 text-[11px] text-indigo-700">
               {activeMonthsCount} / १२ महिन्यांत नोंद आहे
             </p>
           </div>
@@ -242,7 +242,7 @@ export function MonthlySummaryView({
                 className={`group relative rounded-2xl border p-3.5 transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-500/20 shadow-md'
-                    : 'bg-white border-slate-200 hover:border-blue-300 hover:shadow-md hover:-translate-y-0.5'
+                    : 'bg-[#d4dfee]/70 border-indigo-200/80 hover:border-indigo-400 hover:shadow-md hover:-translate-y-0.5'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -324,7 +324,7 @@ export function MonthlySummaryView({
       </div>
 
       {/* 12-Month Comparison Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div className="bg-[#dde6f2] rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <IndianRupee className="w-4 h-4 text-blue-600" />

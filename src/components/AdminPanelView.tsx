@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   ShieldCheck,
   UserPlus,
@@ -69,7 +69,7 @@ export function AdminPanelView({
   return (
     <div className="animate-fade-slide-up space-y-6">
       {/* Top Overview */}
-      <div className="bg-white/95 backdrop-blur-xs rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-md shadow-slate-200/40">
+      <div className="bg-[#dde6f2]/95 backdrop-blur-xs rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-md shadow-slate-200/40">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100">
           <div className="flex items-start gap-3.5">
             <div className="p-3 rounded-2xl bg-gradient-to-br from-slate-900 to-blue-900 text-white shadow-lg shrink-0">
@@ -127,7 +127,7 @@ export function AdminPanelView({
       </div>
 
       {/* Add New User Form */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+      <div className="bg-[#dde6f2] rounded-2xl border border-slate-200/90 p-5 shadow-xs">
         <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
           <UserPlus className="w-4 h-4 text-blue-600" />
           नवीन अ‍ॅडमिन / युजर खाते तयार करा
@@ -147,7 +147,7 @@ export function AdminPanelView({
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="उदा. राजेश पाटील"
-              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -161,7 +161,7 @@ export function AdminPanelView({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="उदा. rajesh"
-              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -175,7 +175,7 @@ export function AdminPanelView({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="किमान ४ अक्षरे"
-              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -186,7 +186,7 @@ export function AdminPanelView({
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              className="w-full px-3 py-2 text-xs font-bold bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
             >
               <option value="user">युजर (User)</option>
               <option value="admin">अ‍ॅडमिन (Admin)</option>
@@ -204,7 +204,7 @@ export function AdminPanelView({
       </div>
 
       {/* Users List Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div className="bg-[#dde6f2] rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-blue-600" />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import {
   User,
   Lock,
@@ -244,18 +244,18 @@ export function LoginScreen({
     return (
       <div
         onClick={() => setShowSplash(false)}
-        className={`min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex flex-col items-center justify-center p-6 relative overflow-hidden cursor-pointer select-none transition-opacity duration-300 ${
+        className={`min-h-screen bg-gradient-to-br from-[#c8d4e3] via-[#d2ddeb] to-[#c5d2e2] flex flex-col items-center justify-center p-6 relative overflow-hidden cursor-pointer select-none transition-opacity duration-300 ${
           splashFading ? 'opacity-0' : 'opacity-100'
         }`}
       >
-        <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-amber-500/15 blur-3xl animate-pulse" />
-        <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-indigo-200/35 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-sky-200/35 blur-3xl animate-pulse" />
 
         <div className="relative flex flex-col items-center text-center max-w-md">
           {/* Glowing Aura + Portrait Frame */}
           <div className="relative animate-splash-portrait">
             <div className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-amber-500/45 via-orange-400/25 to-cyan-400/35 blur-2xl animate-pulse" />
-            <div className="relative w-64 h-80 sm:w-72 sm:h-96 md:w-80 md:h-[420px] max-h-[62vh] rounded-3xl overflow-hidden shadow-2xl shadow-amber-500/25 ring-2 ring-amber-400/75 bg-white">
+            <div className="relative w-64 h-80 sm:w-72 sm:h-96 md:w-80 md:h-[420px] max-h-[62vh] rounded-3xl overflow-hidden shadow-2xl shadow-amber-500/25 ring-2 ring-amber-400/75 bg-[#dde6f2]">
               <img
                 src="/shahu-maharaj-login.jpg"
                 alt="राजर्षी शाहू महाराज"
@@ -266,10 +266,10 @@ export function LoginScreen({
 
           {/* Title Below Photo */}
           <div className="mt-7 animate-splash-title">
-            <h1 className="font-brand text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-white to-cyan-300 bg-clip-text text-transparent drop-shadow-sm">
+            <h1 className="font-brand text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
               शाहूवाडी पतसंस्था कपात
             </h1>
-            <div className="mt-4 w-48 sm:w-56 h-1 mx-auto rounded-full bg-white/15 overflow-hidden">
+            <div className="mt-4 w-48 sm:w-56 h-1 mx-auto rounded-full bg-slate-200 overflow-hidden">
               <div className="h-full rounded-full bg-gradient-to-r from-amber-400 via-orange-400 to-cyan-400 animate-splash-progress" />
             </div>
           </div>
@@ -279,27 +279,27 @@ export function LoginScreen({
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center px-4 py-3 relative overflow-x-hidden overflow-y-auto">
-      <div className="pointer-events-none absolute -top-36 -right-36 w-96 h-96 rounded-full bg-blue-500/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-36 -left-36 w-96 h-96 rounded-full bg-cyan-500/10 blur-3xl" />
+    <div className="min-h-dvh bg-gradient-to-br from-[#c8d4e3] via-[#d2ddeb] to-[#c5d2e2] flex items-center justify-center px-4 py-3 relative overflow-x-hidden overflow-y-auto">
+      <div className="pointer-events-none absolute -top-36 -right-36 w-96 h-96 rounded-full bg-indigo-200/35 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-36 -left-36 w-96 h-96 rounded-full bg-sky-200/30 blur-3xl" />
 
       <div className="relative w-full max-w-[400px] animate-fade-slide-up my-auto">
         {/* Clean Brand Header */}
         <div className="text-center mb-3.5">
-          <div className="w-20 h-24 sm:w-24 sm:h-28 mx-auto rounded-2xl overflow-hidden shadow-xl shadow-amber-500/25 ring-2 ring-amber-400/60 mb-2.5 bg-white">
+          <div className="w-20 h-24 sm:w-24 sm:h-28 mx-auto rounded-2xl overflow-hidden shadow-lg ring-2 ring-indigo-300/70 mb-2.5 bg-[#dde6f2]">
             <img
               src="/shahu-maharaj-login.jpg"
               alt="राजर्षी शाहू महाराज"
               className="w-full h-full object-cover object-top"
             />
           </div>
-          <h1 className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent">
+          <h1 className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
             शाहूवाडी पतसंस्था कपात
           </h1>
         </div>
 
         {/* Clean Professional Card */}
-        <div className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-5 sm:p-6">
+        <div className="bg-[#dde6f2] rounded-3xl shadow-xl shadow-slate-900/10 border border-indigo-200/80 p-5 sm:p-6">
           <div className="mb-3.5">
             <h2 className="text-lg font-extrabold text-slate-900">
               {mode === 'login'
@@ -349,7 +349,7 @@ export function LoginScreen({
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder="name@gmail.com"
-                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     />
                   </div>
                 </div>
@@ -378,7 +378,7 @@ export function LoginScreen({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     />
                     <button
                       type="button"
@@ -396,7 +396,7 @@ export function LoginScreen({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-slate-900 to-blue-800 hover:from-slate-800 hover:to-blue-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-blue-900/15 transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                 >
                   <LogIn className="w-4 h-4" />
                   लॉगिन करा
@@ -432,7 +432,7 @@ export function LoginScreen({
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="तुमचे पूर्ण नाव"
-                    className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
 
@@ -448,7 +448,7 @@ export function LoginScreen({
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="name@gmail.com"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
@@ -464,7 +464,7 @@ export function LoginScreen({
                       value={regUsername}
                       onChange={(e) => setRegUsername(e.target.value)}
                       placeholder="sandeep"
-                      className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                   <div>
@@ -474,7 +474,7 @@ export function LoginScreen({
                     <select
                       value={users.some((u) => u.role === 'admin') && regRole === 'admin' ? 'user' : regRole}
                       onChange={(e) => setRegRole(e.target.value as UserRole)}
-                      className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                     >
                       <option value="user">User</option>
                       {!users.some((u) => u.role === 'admin') && (
@@ -496,7 +496,7 @@ export function LoginScreen({
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
                         placeholder="••••"
-                        className="w-full pl-3.5 pr-9 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full pl-3.5 pr-9 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                       <button
                         type="button"
@@ -522,7 +522,7 @@ export function LoginScreen({
                       value={regConfirmPassword}
                       onChange={(e) => setRegConfirmPassword(e.target.value)}
                       placeholder="••••"
-                      className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
@@ -568,7 +568,7 @@ export function LoginScreen({
                       value={forgotIdentifier}
                       onChange={(e) => setForgotIdentifier(e.target.value)}
                       placeholder="name@gmail.com"
-                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>
@@ -585,7 +585,7 @@ export function LoginScreen({
                       value={forgotNewPassword}
                       onChange={(e) => setForgotNewPassword(e.target.value)}
                       placeholder="किमान ४ अक्षरे"
-                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
                       type="button"
@@ -613,7 +613,7 @@ export function LoginScreen({
                       value={forgotConfirmPassword}
                       onChange={(e) => setForgotConfirmPassword(e.target.value)}
                       placeholder="पासवर्ड तपासा"
-                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                 </div>

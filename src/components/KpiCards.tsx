@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertCircle, Users, IndianRupee, Building2, TrendingUp } from 'lucide-react';
+﻿import { CheckCircle2, AlertCircle, Users, IndianRupee, Building2, TrendingUp } from 'lucide-react';
 import { formatINR, formatNumberIN } from '../utils/formatters';
 
 interface KpiCardsProps {
@@ -32,7 +32,7 @@ export function KpiCards({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* Card 1: Teachers & Schools */}
-      <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-center flex flex-col items-center justify-between">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#dde6f2] to-blue-50/70 rounded-2xl border border-blue-200/70 p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-center flex flex-col items-center justify-between">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 to-cyan-500" />
         <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-md shadow-blue-600/20 mb-2">
           <Users className="w-4 h-4" />
@@ -57,7 +57,7 @@ export function KpiCards({
       </div>
 
       {/* Card 2: Expected Deduction */}
-      <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-center flex flex-col items-center justify-between">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#dde6f2] to-amber-50/70 rounded-2xl border border-amber-200/70 p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-center flex flex-col items-center justify-between">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-amber-600" />
         <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/20 mb-2">
           <IndianRupee className="w-4 h-4" />
@@ -76,7 +76,7 @@ export function KpiCards({
       </div>
 
       {/* Card 3: Entered Total */}
-      <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-center flex flex-col items-center justify-between">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#dde6f2] to-emerald-50/70 rounded-2xl border border-emerald-200/70 p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-center flex flex-col items-center justify-between">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-600" />
         <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/20 mb-2">
           <TrendingUp className="w-4 h-4" />
@@ -106,7 +106,7 @@ export function KpiCards({
       </div>
 
       {/* Card 4: Tally Status */}
-      <div className="relative overflow-hidden bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 text-center flex flex-col items-center justify-between">
+      <div className="relative overflow-hidden bg-gradient-to-br from-[#dde6f2] to-indigo-50/70 rounded-2xl border border-indigo-200/80 p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 text-center flex flex-col items-center justify-between">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-slate-700 to-blue-700" />
         <div className={`p-2 rounded-xl mb-2 ${mismatchedCount === 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
           {mismatchedCount === 0 ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}

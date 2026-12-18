@@ -1,4 +1,4 @@
-import { Plus, Trash2, Wand2, Landmark } from 'lucide-react';
+﻿import { Plus, Trash2, Wand2, Landmark } from 'lucide-react';
 import type { CustomDeductionItem } from '../types/patsanstha';
 import { formatINR } from '../utils/formatters';
 
@@ -121,7 +121,7 @@ export function CustomSocietiesSection({
                 value={item.name}
                 onChange={(e) => handleUpdateName(item.id, e.target.value)}
                 placeholder="पतसंस्थेचे नाव लिहा..."
-                className="w-full px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-1.5 text-xs font-semibold text-slate-900 bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
 
               <div className="flex items-center gap-1.5">
@@ -139,7 +139,7 @@ export function CustomSocietiesSection({
                     handleUpdateAmount(item.id, val);
                   }}
                   placeholder="रक्कम ₹"
-                  className="w-full px-3 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-xl tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  className="w-full px-3 py-1.5 text-sm font-bold text-slate-900 bg-[#dde6f2] border border-slate-300 rounded-xl tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
                 {remaining > 0 && (
                   <button

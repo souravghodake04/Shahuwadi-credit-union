@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -114,11 +114,11 @@ export function UserAccessModal({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4">
-      <div className="animate-fade-slide-up bg-white rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="animate-fade-slide-up bg-[#dde6f2] rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-white/10 border border-white/15">
+            <div className="p-2.5 rounded-xl bg-[#dde6f2]/10 border border-white/15">
               <ShieldCheck className="w-5 h-5 text-amber-300" />
             </div>
             <div>
@@ -134,7 +134,7 @@ export function UserAccessModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-[#dde6f2]/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -191,7 +191,7 @@ export function UserAccessModal({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="नाव, ईमेल किंवा युजरनेम शोधा..."
-                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-blue-500 focus:outline-none w-full sm:w-56"
+                  className="pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-[#dde6f2] focus:border-blue-500 focus:outline-none w-full sm:w-56"
                 />
               </div>
 
@@ -209,7 +209,7 @@ export function UserAccessModal({
                     onClick={() => setFilterStatus(tab.key)}
                     className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
                       filterStatus === tab.key
-                        ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                        ? 'bg-[#dde6f2] text-slate-900 shadow-2xs font-bold'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -245,7 +245,7 @@ export function UserAccessModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="नाव"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
@@ -257,7 +257,7 @@ export function UserAccessModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@gmail.com"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
@@ -270,7 +270,7 @@ export function UserAccessModal({
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="username"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
@@ -283,14 +283,14 @@ export function UserAccessModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="पासवर्ड"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-xs bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div className="flex items-center gap-2">
                 <select
                   value={users.some((u) => u.role === 'admin') && role === 'admin' ? 'user' : role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="px-2.5 py-2 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  className="px-2.5 py-2 text-xs font-bold bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
                   <option value="user">User</option>
                   {!users.some((u) => u.role === 'admin') && (
@@ -348,7 +348,7 @@ export function UserAccessModal({
                         <tr
                           key={u.id}
                           className={`transition-colors ${
-                            u.active ? 'bg-white hover:bg-slate-50' : 'bg-rose-50/35 hover:bg-rose-50/60'
+                            u.active ? 'bg-[#dde6f2] hover:bg-slate-50' : 'bg-rose-50/35 hover:bg-rose-50/60'
                           }`}
                         >
                           <td className="px-3.5 py-2.5 border-r border-slate-200">
@@ -379,7 +379,7 @@ export function UserAccessModal({
                               onChange={(e) =>
                                 onChangeRole(u.id, e.target.value as UserRole)
                               }
-                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-white ${
+                              className={`px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-[#dde6f2] ${
                                 isSelf ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
                               }`}
                             >

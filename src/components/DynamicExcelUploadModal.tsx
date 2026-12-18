@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -337,7 +337,7 @@ export function DynamicExcelUploadModal({
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+        className="w-full px-2.5 py-1.5 text-xs font-medium bg-[#dde6f2] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
       >
         <option value={-1}>— लागू नाही —</option>
         {headers.map((h, idx) => (
@@ -351,7 +351,7 @@ export function DynamicExcelUploadModal({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4">
-      <div className="animate-fade-slide-up bg-white rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="animate-fade-slide-up bg-[#dde6f2] rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -370,7 +370,7 @@ export function DynamicExcelUploadModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-[#dde6f2]/10 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -388,7 +388,7 @@ export function DynamicExcelUploadModal({
               <select
                 value={selectedSheet}
                 onChange={(e) => handleSheetChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                className="w-full px-3 py-2 text-xs font-bold bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
                 {sheetNames.map((name) => (
                   <option key={name} value={name}>
@@ -407,7 +407,7 @@ export function DynamicExcelUploadModal({
                 value={defaultKendra}
                 onChange={(e) => setDefaultKendra(e.target.value)}
                 placeholder="SHIVARE MANGAON"
-                className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 text-xs font-bold bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
@@ -418,7 +418,7 @@ export function DynamicExcelUploadModal({
               <select
                 value={importMode}
                 onChange={(e) => setImportMode(e.target.value as 'replace' | 'append')}
-                className="w-full px-3 py-2 text-xs font-bold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                className="w-full px-3 py-2 text-xs font-bold bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
                 <option value="replace">नवीन डेटा बदला (Replace)</option>
                 <option value="append">सध्याच्या डेटामध्ये जोडा (Append)</option>
@@ -427,7 +427,7 @@ export function DynamicExcelUploadModal({
           </div>
 
           {/* Dynamic Column Mapping */}
-          <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+          <div className="p-4 rounded-2xl border border-slate-200 bg-[#dde6f2] space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Columns3 className="w-4 h-4 text-blue-600" />
@@ -538,7 +538,7 @@ export function DynamicExcelUploadModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#dde6f2] border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
           >
             रद्द करा
           </button>

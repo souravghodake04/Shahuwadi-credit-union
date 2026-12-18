@@ -2,17 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Upload,
   Download,
+  RotateCcw,
   Table2,
   LayoutGrid,
   Landmark,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   ChevronDown,
   Check,
   CalendarDays,
   LogOut,
   User,
   Users,
+  ShieldCheck,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from './firebase';
@@ -378,6 +381,7 @@ export function App() {
 
   const [editingRow, setEditingRow] = useState<PatsansthaRow | null>(null);
   const [isUserAccessOpen, setIsUserAccessOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [pendingExcelUpload, setPendingExcelUpload] = useState<{
     file: File;
     workbook: XLSX.WorkBook;
@@ -857,6 +861,19 @@ export function App() {
     showToast(`"${payload.metadata.sourceName}" मधून ${teacherCount} शिक्षकांचा डेटा यशस्वीरित्या अपलोड झाला!`);
   };
 
+  const handleResetToDefault = () => {
+    if (!session) return;
+    const currentUser = users.find((u) => u.id === session.userId);
+    const currentRole = currentUser?.role ?? session.role;
+    if (currentRole !== 'admin') return;
+    setDataState(createEmptyState(activeMonth));
+    setSelectedKendra('ALL');
+    setSearchQuery('');
+    setStatusFilter('all');
+    setIsResetConfirmOpen(false);
+    showToast('या महिन्याचा डेटा साफ केला आहे.');
+  };
+
   const handleAddUser = (newUser: Omit<AppUser, 'id' | 'createdAt'>) => {
     const hasAdmin = users.some((u) => u.role === 'admin');
     if (newUser.role === 'admin' && hasAdmin) {
@@ -966,16 +983,16 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-slate-50 via-blue-50/25 to-slate-100/70 text-slate-900 flex flex-col">
+    <div className="min-h-screen overflow-x-hidden bg-gradient-to-br from-[#c8d4e3] via-[#d2ddeb] to-[#c5d2e2] text-slate-900 flex flex-col">
       {/* Top Navbar / Hero Header */}
-      <header className="relative overflow-hidden bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white shadow-xl border-b border-white/10 no-print">
-        <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+      <header className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg border-b border-indigo-900/60 no-print">
+        <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-indigo-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-cyan-500/10 blur-3xl" />
+        <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             {/* Title & Logo */}
             <div className="flex items-center gap-3.5">
-              <div className="h-12 sm:h-14 md:h-16 aspect-[3/4] rounded-xl sm:rounded-2xl overflow-hidden shadow-lg shadow-amber-500/20 ring-2 ring-amber-400/50 shrink-0 bg-[#466373]">
+              <div className="h-12 sm:h-14 md:h-16 aspect-[3/4] rounded-xl sm:rounded-2xl overflow-hidden shadow-md ring-2 ring-amber-400/60 shrink-0 bg-[#466373]">
                 <img
                   src="/shahu-maharaj-logo.jpg"
                   alt="राजर्षी शाहू महाराज"
@@ -984,7 +1001,7 @@ export function App() {
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight leading-tight bg-gradient-to-r from-white via-sky-100 to-cyan-300 bg-clip-text text-transparent">
+                  <h1 className="font-brand text-xl sm:text-2xl font-extrabold tracking-tight leading-tight bg-gradient-to-r from-white via-sky-100 to-cyan-200 bg-clip-text text-transparent">
                     शाहूवाडी पतसंस्था कपात
                   </h1>
                 </div>
@@ -1004,7 +1021,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md shadow-cyan-600/20 border border-cyan-400/30 transition-all cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-indigo-600/20 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   Excel / CSV अपलोड
@@ -1028,13 +1045,25 @@ export function App() {
                   );
                   showToast(`${activeMonthName} ${toMarathiDigits(activeYear)} ची Excel (.xlsx) फाइल डाउनलोड झाली!`);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Excel डाउनलोड ({activeMonthName} {toMarathiDigits(activeYear)})
               </button>
 
-              {session.role === 'admin' && (
+              {effectiveRole === 'admin' && (dataState.isModified || dataState.rows.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => setIsResetConfirmOpen(true)}
+                  className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/35 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="या महिन्याचा डेटा रीसेट करा (फक्त अ‍ॅडमिन)"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  रीसेट
+                </button>
+              )}
+
+              {effectiveRole === 'admin' && (
                 <button
                   type="button"
                   onClick={() => setIsUserAccessOpen(true)}
@@ -1044,7 +1073,7 @@ export function App() {
                   <Users className="w-3.5 h-3.5" />
                   <span>युजर्स ({users.length})</span>
                   {users.some((u) => !u.active) && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white tabular-nums">
                       {users.filter((u) => !u.active).length} बंद
                     </span>
                   )}
@@ -1057,10 +1086,19 @@ export function App() {
                     ? `${session.displayName} (${session.email})`
                     : `${session.displayName} (@${session.username})`
                 }
-                className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border bg-white/10 text-cyan-100 border-white/20 max-w-full truncate"
+                className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border max-w-full truncate ${
+                  effectiveRole === 'admin'
+                    ? 'bg-indigo-500/25 text-indigo-100 border-indigo-400/40'
+                    : 'bg-slate-800/80 text-sky-100 border-slate-600/60'
+                }`}
               >
-                <User className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                {effectiveRole === 'admin' ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                ) : (
+                  <User className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                )}
                 <span className="truncate">
+                  {effectiveRole === 'admin' ? 'Admin' : 'User'}:{' '}
                   {session.displayName || session.email || session.username}
                 </span>
               </span>
@@ -1075,7 +1113,7 @@ export function App() {
                   setSession(null);
                   setActiveTab('sheet');
                 }}
-                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-rose-500/25 text-slate-200 hover:text-white border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-rose-500/25 text-slate-200 hover:text-white border border-slate-600/60 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="लॉगआउट करा"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -1113,7 +1151,7 @@ export function App() {
 
         {/* View Tabs */}
         <div className="relative z-30 flex flex-col xl:flex-row xl:items-center justify-between gap-3 no-print">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap w-full xl:w-auto p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm gap-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap w-full xl:w-auto p-1.5 rounded-2xl bg-[#dde6f2]/95 backdrop-blur-md border border-indigo-200/80 shadow-sm gap-1">
             <button
               type="button"
               onClick={() => {
@@ -1122,8 +1160,8 @@ export function App() {
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'sheet'
-                  ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                  ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
             >
               <Table2 className="w-4 h-4 shrink-0" />
@@ -1137,8 +1175,8 @@ export function App() {
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'kendras'
-                  ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                  ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
             >
               <LayoutGrid className="w-4 h-4 shrink-0" />
@@ -1148,8 +1186,8 @@ export function App() {
               <div
                 className={`flex w-full lg:w-auto items-center rounded-xl transition-all ${
                   activeTab === 'societies' || activeTab === 'other_deductions'
-                    ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
-                    : 'text-slate-600 hover:bg-slate-100/80'
+                    ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
+                    : 'text-slate-600 hover:bg-indigo-50/70'
                 }`}
               >
                 <button
@@ -1179,7 +1217,7 @@ export function App() {
                   title="इतर कपात पर्याय उघडा"
                   className={`px-2 py-2 border-l cursor-pointer rounded-r-xl transition-colors ${
                     activeTab === 'societies' || activeTab === 'other_deductions'
-                      ? 'border-white/20 text-white hover:bg-white/10'
+                      ? 'border-white/20 text-white hover:bg-[#dde6f2]/10'
                       : 'border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-200/60'
                   }`}
                 >
@@ -1194,7 +1232,7 @@ export function App() {
               {societyMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute left-0 sm:left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-2xl shadow-slate-900/20 p-1.5 z-50 animate-fade-slide-up"
+                  className="absolute left-0 sm:left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#dde6f2] border border-indigo-200/80 shadow-2xl shadow-slate-900/20 p-1.5 z-50 animate-fade-slide-up"
                 >
                   <button
                     type="button"
@@ -1281,8 +1319,8 @@ export function App() {
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'months'
-                  ? 'bg-gradient-to-r from-slate-900 to-blue-900 text-white shadow-md shadow-slate-900/15'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                  ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
+                  : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
             >
               <CalendarDays className="w-4 h-4 shrink-0" />
@@ -1291,10 +1329,10 @@ export function App() {
           </div>
 
           {/* Month & Year Switcher */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto self-start lg:self-auto bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl p-1.5 shadow-sm">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto self-start lg:self-auto bg-[#dde6f2]/95 backdrop-blur-xs border border-indigo-200/80 rounded-2xl p-1.5 shadow-sm">
             {/* Month Select */}
-            <div className="flex-1 sm:flex-none flex items-center gap-1.5 rounded-xl bg-blue-50/80 border border-blue-200/70 px-2.5 py-1.5">
-              <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="flex-1 sm:flex-none flex items-center gap-1.5 rounded-xl bg-indigo-50/80 border border-indigo-200/80 px-2.5 py-1.5">
+              <CalendarDays className="w-4 h-4 text-indigo-600 shrink-0" />
               <select
                 id="active-month-select"
                 aria-label="महिना निवडा"
@@ -1339,7 +1377,7 @@ export function App() {
 
         {/* Active View */}
         {activeTab === 'sheet' && stats.totalTeachers === 0 && (
-          <div className="animate-fade-slide-up relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 shadow-lg shadow-slate-200/50 p-8 sm:p-12 text-center max-w-2xl mx-auto">
+          <div className="animate-fade-slide-up relative overflow-hidden bg-[#dde6f2] rounded-3xl border border-indigo-200/80 shadow-lg shadow-slate-900/5 p-8 sm:p-12 text-center max-w-2xl mx-auto">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 ring-4 ring-blue-50">
               <Upload className="w-8 h-8" />
             </div>
@@ -1532,7 +1570,7 @@ export function App() {
       )}
 
       {/* Admin User Access Control Modal */}
-      {isUserAccessOpen && session.role === 'admin' && (
+      {isUserAccessOpen && effectiveRole === 'admin' && (
         <UserAccessModal
           session={session}
           users={users}
@@ -1556,6 +1594,52 @@ export function App() {
           onClose={() => setPendingExcelUpload(null)}
           onImport={handleDynamicImport}
         />
+      )}
+
+      {/* Admin Reset Warning Modal */}
+      {isResetConfirmOpen && effectiveRole === 'admin' && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-warning-title"
+        >
+          <div className="bg-[#dde6f2] rounded-2xl border border-rose-200 shadow-2xl max-w-md w-full p-6 animate-fade-slide-up">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 id="reset-warning-title" className="text-base font-extrabold text-slate-900">
+                  सावधान! डेटा रीसेट करायचा आहे का?
+                </h3>
+                <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <strong>
+                    {activeMonthName} {toMarathiDigits(activeYear)}
+                  </strong>{' '}
+                  या महिन्यातील सर्व शिक्षक, पतसंस्था कपात आणि इतर कपात डेटा कायमचा साफ केला जाईल. ही क्रिया पूर्ववत करता येणार नाही.
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsResetConfirmOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-[#dde6f2] hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="button"
+                onClick={handleResetToDefault}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                होय, डेटा रीसेट करा
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Toast Notification */}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -95,7 +95,7 @@ export function OtherDeductionModal({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-4">
-      <div className="animate-fade-slide-up bg-white rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="animate-fade-slide-up bg-[#dde6f2] rounded-3xl shadow-2xl ring-1 ring-slate-900/10 border border-slate-200/80 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="relative overflow-hidden px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 text-white flex items-start justify-between gap-4">
           <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-cyan-500/15 blur-2xl" />
@@ -115,7 +115,7 @@ export function OtherDeductionModal({
           <button
             type="button"
             onClick={onClose}
-            className="relative p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="relative p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-[#dde6f2]/10 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -137,7 +137,7 @@ export function OtherDeductionModal({
                 value={serialNo}
                 onChange={(e) => setSerialNo(e.target.value)}
                 placeholder="1"
-                className="w-full px-3 py-2 text-sm font-semibold text-center bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums"
+                className="w-full px-3 py-2 text-sm font-semibold text-center bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 tabular-nums"
               />
             </div>
             <div className="sm:col-span-5">
@@ -151,7 +151,7 @@ export function OtherDeductionModal({
                 value={schoolName}
                 onChange={(e) => setSchoolName(e.target.value)}
                 placeholder="शाळेचे नाव भरा"
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 text-sm bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             <div className="sm:col-span-5">
@@ -165,7 +165,7 @@ export function OtherDeductionModal({
                 value={teacherName}
                 onChange={(e) => setTeacherName(e.target.value)}
                 placeholder="शिक्षकाचे पूर्ण नाव"
-                className="w-full px-3 py-2 text-sm font-semibold bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2 text-sm font-semibold bg-[#dde6f2] border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
           </div>
@@ -204,7 +204,7 @@ export function OtherDeductionModal({
                       )
                     }
                     placeholder="0"
-                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-[#dde6f2] border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 )}
               </div>
@@ -308,7 +308,7 @@ export function OtherDeductionModal({
                         });
                       }}
                       placeholder="0"
-                      className="w-full px-2.5 py-1.5 text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-2.5 py-1.5 text-sm font-bold text-slate-900 bg-[#dde6f2] border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     {remaining > 0 && (
                       <button

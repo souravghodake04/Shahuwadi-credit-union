@@ -1,10 +1,10 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @layer base {
   body {
     font-family: 'Noto Sans Devanagari', 'Inter', system-ui, -apple-system, sans-serif;
     font-feature-settings: "tnum" on, "lnum" on;
-    background-color: #f8fafc;
+    background-color: #cdd8e6;
   }
 }
 

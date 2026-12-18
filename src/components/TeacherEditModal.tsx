@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { X, CheckCircle2, AlertCircle, Wand2, RotateCcw, Save, Trash2 } from 'lucide-react';
 import type { CustomDeductionItem, PatsansthaRow, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
@@ -106,7 +106,7 @@ export function TeacherEditModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-      <div className="animate-fade-slide-up bg-white rounded-3xl shadow-2xl ring-1 ring-slate-900/5 border border-slate-200/80 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="animate-fade-slide-up bg-[#dde6f2] rounded-3xl shadow-2xl ring-1 ring-slate-900/5 border border-slate-200/80 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-start justify-between gap-4">
           <div>
@@ -123,7 +123,7 @@ export function TeacherEditModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#dde6f2]/10 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -140,7 +140,7 @@ export function TeacherEditModal({
                 <select
                   value={kendra}
                   onChange={(e) => setKendra(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-[#dde6f2] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   {kendras.map((k) => (
                     <option key={k} value={k}>
@@ -158,7 +158,7 @@ export function TeacherEditModal({
                   value={serialNo}
                   onChange={(e) => setSerialNo(e.target.value)}
                   placeholder="उदा. 631"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-[#dde6f2] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
@@ -171,7 +171,7 @@ export function TeacherEditModal({
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
                   placeholder="VIDYAMANDIR ..."
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-[#dde6f2] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
@@ -184,7 +184,7 @@ export function TeacherEditModal({
                   value={teacherName}
                   onChange={(e) => setTeacherName(e.target.value)}
                   placeholder="शिक्षकाचे पूर्ण नाव"
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-sm bg-[#dde6f2] border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -219,7 +219,7 @@ export function TeacherEditModal({
                     onChange={(e) =>
                       setExpectedTotal(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0))
                     }
-                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="mt-0.5 w-32 px-2.5 py-1 text-lg font-extrabold text-slate-900 bg-[#dde6f2] border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 )}
               </div>
@@ -313,7 +313,7 @@ export function TeacherEditModal({
                           return next;
                         });
                       }}
-                      className="w-full px-3 py-1.5 text-right text-sm font-bold bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-1.5 text-right text-sm font-bold bg-[#dde6f2] border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                     {remaining > 0 && (
                       <button
