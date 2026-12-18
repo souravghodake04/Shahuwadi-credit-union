@@ -1,3 +1,4 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 import type { PatsansthaRow, SheetMetadata, SocietyDef } from '../types/patsanstha';
 import { SOCIETIES } from '../types/patsanstha';
@@ -186,7 +187,52 @@ export function exportToXlsx(
   const workbook = XLSX.utils.book_new();
   const sheetTabName = `पतसंस्था ${monthNameMr} ${year}`.slice(0, 31);
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetTabName);
-  XLSX.writeFile(workbook, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_${year}.xlsx`);
+  downloadCenteredXlsx(workbook, `शाहूवाडी_पतसंस्था_कपात_${monthNameMr}_${year}.xlsx`);
+}
+
+/**
+ * Writes an XLSX workbook and injects horizontal+vertical center alignment
+ * into xl/styles.xml so all cells open centered in Excel / LibreOffice / Sheets.
+ */
+function downloadCenteredXlsx(workbook: XLSX.WorkBook, filename: string) {
+  const raw = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  const files = unzipSync(new Uint8Array(raw));
+  const stylesBytes = files['xl/styles.xml'];
+  if (stylesBytes) {
+    const xml = strFromU8(stylesBytes);
+    const updatedXml = xml.replace(
+      /(<cellXfs\b[^>]*>)([\s\S]*?)(<\/cellXfs>)/,
+      (_full, openTag: string, inner: string, closeTag: string) => {
+        const centeredInner = inner
+          .replace(/<xf\b([^>]*?)\/>/g, (_m, attrs: string) => {
+            const withApply = /\bapplyAlignment=/.test(attrs)
+              ? attrs
+              : `${attrs} applyAlignment="1"`;
+            return `<xf${withApply}><alignment horizontal="center" vertical="center"/></xf>`;
+          })
+          .replace(/<xf\b([^>]*?)>([\s\S]*?)<\/xf>/g, (_m, attrs: string, body: string) => {
+            if (/<alignment\b/.test(body)) return _m;
+            const withApply = /\bapplyAlignment=/.test(attrs)
+              ? attrs
+              : `${attrs} applyAlignment="1"`;
+            return `<xf${withApply}>${body}<alignment horizontal="center" vertical="center"/></xf>`;
+          });
+        return `${openTag}${centeredInner}${closeTag}`;
+      }
+    );
+    files['xl/styles.xml'] = strToU8(updatedXml);
+  }
+
+  const outBytes = zipSync(files);
+  const blob = new Blob([new Uint8Array(outBytes)], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function downloadMatrixAsCsv(matrix: (string | number)[][], filename: string) {
