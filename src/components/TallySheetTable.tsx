@@ -381,19 +381,19 @@ export function TallySheetTable({
               <th className="lg:sticky lg:left-0 lg:z-40 bg-slate-800 px-1 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 w-[40px] min-w-[40px]">
                 अ नं
               </th>
-              <th className="lg:sticky lg:left-[40px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-left font-bold border-b-2 border-r border-slate-700 w-[125px] min-w-[115px] max-w-[140px]">
+              <th className="lg:sticky lg:left-[40px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 w-[125px] min-w-[115px] max-w-[140px]">
                 शाळेचे नाव
               </th>
-              <th className="lg:sticky lg:left-[165px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-left font-bold border-b-2 border-r-2 border-slate-700 w-[135px] min-w-[125px] max-w-[155px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
+              <th className="lg:sticky lg:left-[165px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r-2 border-slate-700 w-[135px] min-w-[125px] max-w-[155px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                 शिक्षकाचे नाव
               </th>
               {visibleSocieties.map((soc) => (
                 <th
                   key={soc.id}
-                  className="px-1.5 py-2 text-right font-semibold border-b-2 border-r border-slate-700 min-w-[66px] leading-tight text-[11px]"
+                  className="px-1.5 py-2 text-center font-semibold border-b-2 border-r border-slate-700 min-w-[66px] leading-tight text-[11px]"
                   title={soc.name}
                 >
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex items-center justify-center gap-1">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: soc.color }}
@@ -402,16 +402,16 @@ export function TallySheetTable({
                   </div>
                 </th>
               ))}
-              <th className="px-1.5 py-2.5 text-right font-bold border-b-2 border-r border-slate-700 bg-indigo-900/90 text-indigo-100 min-w-[68px]">
+              <th className="px-1.5 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 bg-indigo-900/90 text-indigo-100 min-w-[68px]">
                 एकूण
               </th>
               <th className="px-1 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 bg-slate-800 min-w-[60px]">
                 Tally
               </th>
-              <th className="px-1.5 py-2.5 text-right font-bold border-b-2 border-r border-slate-700 bg-amber-900/80 text-amber-100 min-w-[76px] leading-tight text-[11px]">
+              <th className="px-1.5 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 bg-amber-900/80 text-amber-100 min-w-[76px] leading-tight text-[11px]">
                 {compactHeaders ? `अपेक्षित (${monthLabel})` : expectedColumnTitle}
               </th>
-              <th className="px-1.5 py-2.5 text-right font-bold border-b-2 border-slate-700 bg-slate-800 min-w-[74px] no-print">
+              <th className="px-1.5 py-2.5 text-center font-bold border-b-2 border-slate-700 bg-slate-800 min-w-[74px] no-print">
                 फरक / कृती
               </th>
             </tr>
@@ -492,13 +492,13 @@ export function TallySheetTable({
                       <td className={`lg:sticky lg:left-0 lg:z-10 ${stickyBg} px-1 py-2 text-center border-r border-slate-300/40 tabular-nums`}>
                         {row.serialNo}
                       </td>
-                      <td className={`lg:sticky lg:left-[40px] lg:z-10 ${stickyBg} px-1.5 py-2 border-r border-slate-300/40`}>
+                      <td className={`lg:sticky lg:left-[40px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r border-slate-300/40`}>
                         {row.kind === 'kendra_break' ? null : (
                           <span>{row.schoolOrKendra}</span>
                         )}
                       </td>
                       <td
-                        className={`lg:sticky lg:left-[165px] lg:z-10 ${stickyBg} px-1.5 py-2 border-r-2 border-slate-300/60 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)]`}
+                        className={`lg:sticky lg:left-[165px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r-2 border-slate-300/60 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)]`}
                       >
                         {row.kind === 'kendra_break'
                           ? `${row.kendra} एकूण`
@@ -507,12 +507,12 @@ export function TallySheetTable({
                       {visibleSocieties.map((soc) => (
                         <td
                           key={soc.id}
-                          className="px-1.5 py-2 text-right tabular-nums border-r border-slate-300/30"
+                          className="px-1.5 py-2 text-center tabular-nums border-r border-slate-300/30"
                         >
                           {formatNumberIN(totals.societyTotals[soc.index] ?? 0)}
                         </td>
                       ))}
-                      <td className="px-1.5 py-2 text-right tabular-nums border-r border-slate-300/40">
+                      <td className="px-1.5 py-2 text-center tabular-nums border-r border-slate-300/40">
                         {formatNumberIN(totals.sumTotal)}
                       </td>
                       <td className="px-1 py-2 text-center border-r border-slate-300/40">
@@ -528,10 +528,10 @@ export function TallySheetTable({
                           {totals.isMatch ? 'True' : 'False'}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums border-r border-slate-300/40">
+                      <td className="px-3 py-2.5 text-center tabular-nums border-r border-slate-300/40">
                         {formatNumberIN(totals.expectedTotal)}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums no-print">
+                      <td className="px-3 py-2.5 text-center tabular-nums no-print">
                         {totals.isMatch ? (
                           <span className="text-emerald-600 text-xs font-bold">जुळले</span>
                         ) : (
@@ -574,7 +574,7 @@ export function TallySheetTable({
                       />
                     </td>
                     <td
-                      className={`lg:sticky lg:left-[40px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-slate-700 border-r border-slate-200 max-w-[140px]`}
+                      className={`lg:sticky lg:left-[40px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center text-slate-700 border-r border-slate-200 max-w-[140px]`}
                       title={row.schoolOrKendra}
                     >
                       <input
@@ -584,11 +584,11 @@ export function TallySheetTable({
                           onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
                         }
                         placeholder="शाळेचे नाव..."
-                        className="w-full px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] text-slate-800"
+                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] text-slate-800"
                       />
                     </td>
                     <td
-                      className={`lg:sticky lg:left-[165px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 font-semibold text-slate-900 border-r-2 border-slate-200 max-w-[155px] lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
+                      className={`lg:sticky lg:left-[165px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center font-semibold text-slate-900 border-r-2 border-slate-200 max-w-[155px] lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
                       title={row.teacherName}
                     >
                       <input
@@ -598,7 +598,7 @@ export function TallySheetTable({
                           onUpdateRowFields?.(row.id, { teacherName: e.target.value })
                         }
                         placeholder="शिक्षकाचे नाव..."
-                        className="w-full px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] font-semibold text-slate-900"
+                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] font-semibold text-slate-900"
                       />
                     </td>
 
@@ -607,7 +607,7 @@ export function TallySheetTable({
                       return (
                       <td
                         key={soc.id}
-                        className="p-0.5 border-r border-slate-200/80 text-right"
+                        className="p-0.5 border-r border-slate-200/80 text-center"
                       >
                         <input
                           type="number"
@@ -620,7 +620,7 @@ export function TallySheetTable({
                             const num = rawVal === '' ? 0 : Math.max(0, Number(rawVal) || 0);
                             onUpdateCell(row.id, soc.index, num);
                           }}
-                          className={`w-full text-right px-1 py-1 rounded-md tabular-nums text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-[#dde6f2] ${
+                          className={`w-full text-center px-1 py-1 rounded-md tabular-nums text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-[#dde6f2] ${
                             val > 0
                               ? 'font-semibold text-slate-900 bg-indigo-50/40'
                               : 'text-slate-400 bg-transparent hover:bg-slate-100/70'
@@ -630,7 +630,7 @@ export function TallySheetTable({
                       );
                     })}
 
-                    <td className="px-1.5 py-1.5 text-right font-bold text-slate-900 bg-indigo-50/30 border-r border-slate-200 tabular-nums">
+                    <td className="px-1.5 py-1.5 text-center font-bold text-slate-900 bg-indigo-50/30 border-r border-slate-200 tabular-nums">
                       {formatNumberIN(rowSum)}
                     </td>
 
@@ -649,7 +649,7 @@ export function TallySheetTable({
                     </td>
 
                     <td
-                      className="px-1.5 py-1.5 text-right font-bold text-amber-900 bg-amber-50/40 border-r border-slate-200 tabular-nums"
+                      className="px-1.5 py-1.5 text-center font-bold text-amber-900 bg-amber-50/40 border-r border-slate-200 tabular-nums"
                       title={!isAdmin ? 'ही रक्कम फक्त अ‍ॅडमिन बदलू शकतो' : undefined}
                     >
                       {!isAdmin ? (
@@ -668,13 +668,13 @@ export function TallySheetTable({
                             onUpdateRowFields?.(row.id, { expectedTotal: num });
                           }}
                           placeholder="0"
-                          className="w-full text-right px-1 py-1 rounded-md tabular-nums text-xs font-bold text-amber-900 bg-transparent hover:bg-amber-100/50 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          className="w-full text-center px-1 py-1 rounded-md tabular-nums text-xs font-bold text-amber-900 bg-transparent hover:bg-amber-100/50 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-amber-500"
                         />
                       )}
                     </td>
 
-                    <td className="px-1.5 py-1.5 text-right tabular-nums no-print">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="px-1.5 py-1.5 text-center tabular-nums no-print">
+                      <div className="flex items-center justify-center gap-1.5">
                         {diff === 0 ? (
                           <span className="text-[11px] font-semibold text-emerald-600">✓ जुळले</span>
                         ) : (
@@ -719,35 +719,35 @@ export function TallySheetTable({
                 <td className="lg:sticky lg:left-0 lg:z-30 bg-slate-800 px-1 py-2.5 text-center border-r border-slate-700">
                   Σ
                 </td>
-                <td className="lg:sticky lg:left-[40px] lg:z-30 bg-slate-800 px-1.5 py-2.5 border-r border-slate-700">
+                <td className="lg:sticky lg:left-[40px] lg:z-30 bg-slate-800 px-1.5 py-2.5 text-center border-r border-slate-700">
                   फिल्टर केलेली एकूण बेरीज
                 </td>
-                <td className="lg:sticky lg:left-[165px] lg:z-30 bg-slate-800 px-1.5 py-2.5 border-r-2 border-slate-700">
+                <td className="lg:sticky lg:left-[165px] lg:z-30 bg-slate-800 px-1.5 py-2.5 text-center border-r-2 border-slate-700">
                   {visibleSummary.teacherCount} शिक्षक
                 </td>
                 {visibleSocieties.map((soc) => (
-                  <td key={soc.id} className="px-1.5 py-2.5 text-right tabular-nums border-r border-slate-300">
+                  <td key={soc.id} className="px-1.5 py-2.5 text-center tabular-nums border-r border-slate-700">
                     {formatNumberIN(visibleSummary.societyTotals[soc.index] ?? 0)}
                   </td>
                 ))}
-                <td className="px-1.5 py-2.5 text-right tabular-nums border-r border-slate-300 text-emerald-700">
+                <td className="px-1.5 py-2.5 text-center tabular-nums border-r border-slate-700 text-emerald-300">
                   {formatNumberIN(visibleSummary.sumTotal)}
                 </td>
-                <td className="px-1 py-2.5 text-center border-r border-slate-300">
+                <td className="px-1 py-2.5 text-center border-r border-slate-700">
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                       visibleSummary.isMatch
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-rose-100 text-rose-700'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : 'bg-rose-500/20 text-rose-200'
                     }`}
                   >
                     {visibleSummary.isMatch ? 'True' : 'False'}
                   </span>
                 </td>
-                <td className="px-1.5 py-2.5 text-right tabular-nums border-r border-slate-300 text-amber-800">
+                <td className="px-1.5 py-2.5 text-center tabular-nums border-r border-slate-700 text-amber-300">
                   {formatNumberIN(visibleSummary.expectedTotal)}
                 </td>
-                <td className="px-1.5 py-2.5 text-right tabular-nums no-print text-rose-700">
+                <td className="px-1.5 py-2.5 text-center tabular-nums no-print text-rose-200">
                   {formatINR(visibleSummary.expectedTotal - visibleSummary.sumTotal)}
                 </td>
               </tr>
