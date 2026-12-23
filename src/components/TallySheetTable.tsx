@@ -84,6 +84,10 @@ export function TallySheetTable({
     [effectiveSocieties, hiddenSocieties]
   );
   const [compactHeaders, setCompactHeaders] = useState(true);
+  const [editingTextCell, setEditingTextCell] = useState<{
+    rowId: string;
+    field: 'schoolOrKendra' | 'teacherName';
+  } | null>(null);
   const [isAddingKendra, setIsAddingKendra] = useState(false);
   const [newKendraName, setNewKendraName] = useState('');
 
@@ -381,10 +385,10 @@ export function TallySheetTable({
               <th className="lg:sticky lg:left-0 lg:z-40 bg-slate-800 px-1 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 w-[40px] min-w-[40px]">
                 अ नं
               </th>
-              <th className="lg:sticky lg:left-[40px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 w-[125px] min-w-[115px] max-w-[140px]">
+              <th className="lg:sticky lg:left-[40px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r border-slate-700 min-w-[155px]">
                 शाळेचे नाव
               </th>
-              <th className="lg:sticky lg:left-[165px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r-2 border-slate-700 w-[135px] min-w-[125px] max-w-[155px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
+              <th className="lg:sticky lg:left-[195px] lg:z-40 bg-slate-800 px-1.5 py-2.5 text-center font-bold border-b-2 border-r-2 border-slate-700 min-w-[165px] lg:shadow-[4px_0_8px_-2px_rgba(0,0,0,0.2)]">
                 शिक्षकाचे नाव
               </th>
               {visibleSocieties.map((soc) => (
@@ -492,13 +496,13 @@ export function TallySheetTable({
                       <td className={`lg:sticky lg:left-0 lg:z-10 ${stickyBg} px-1 py-2 text-center border-r border-slate-300/40 tabular-nums`}>
                         {row.serialNo}
                       </td>
-                      <td className={`lg:sticky lg:left-[40px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r border-slate-300/40`}>
+                      <td className={`lg:sticky lg:left-[40px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r border-slate-300/40 whitespace-normal break-words`}>
                         {row.kind === 'kendra_break' ? null : (
                           <span>{row.schoolOrKendra}</span>
                         )}
                       </td>
                       <td
-                        className={`lg:sticky lg:left-[165px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r-2 border-slate-300/60 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)]`}
+                        className={`lg:sticky lg:left-[195px] lg:z-10 ${stickyBg} px-1.5 py-2 text-center border-r-2 border-slate-300/60 lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.15)] whitespace-normal break-words`}
                       >
                         {row.kind === 'kendra_break'
                           ? `${row.kendra} एकूण`
@@ -574,32 +578,82 @@ export function TallySheetTable({
                       />
                     </td>
                     <td
-                      className={`lg:sticky lg:left-[40px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center text-slate-700 border-r border-slate-200 max-w-[140px]`}
+                      className={`lg:sticky lg:left-[40px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center text-slate-700 border-r border-slate-200 min-w-[155px]`}
                       title={row.schoolOrKendra}
                     >
-                      <input
-                        type="text"
-                        value={row.schoolOrKendra}
-                        onChange={(e) =>
-                          onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
-                        }
-                        placeholder="शाळेचे नाव..."
-                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] text-slate-800"
-                      />
+                      {editingTextCell?.rowId === row.id && editingTextCell.field === 'schoolOrKendra' ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={row.schoolOrKendra}
+                          onChange={(e) =>
+                            onUpdateRowFields?.(row.id, { schoolOrKendra: e.target.value })
+                          }
+                          onBlur={() => setEditingTextCell(null)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Escape') {
+                              setEditingTextCell(null);
+                            }
+                          }}
+                          placeholder="शाळेचे नाव..."
+                          className="w-full text-center px-1.5 py-1 rounded-md bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs text-slate-800"
+                        />
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() =>
+                            setEditingTextCell({ rowId: row.id, field: 'schoolOrKendra' })
+                          }
+                          onFocus={() =>
+                            setEditingTextCell({ rowId: row.id, field: 'schoolOrKendra' })
+                          }
+                          className="w-full px-1.5 py-1 rounded-md hover:bg-slate-100/70 text-[11px] sm:text-xs text-slate-800 text-center whitespace-normal break-words leading-snug cursor-text min-h-[26px] flex items-center justify-center"
+                        >
+                          {row.schoolOrKendra || (
+                            <span className="text-slate-400">शाळेचे नाव...</span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td
-                      className={`lg:sticky lg:left-[165px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center font-semibold text-slate-900 border-r-2 border-slate-200 max-w-[155px] lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
+                      className={`lg:sticky lg:left-[195px] lg:z-10 ${teacherStickyBg} transition-colors p-0.5 text-center font-semibold text-slate-900 border-r-2 border-slate-200 min-w-[165px] lg:shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]`}
                       title={row.teacherName}
                     >
-                      <input
-                        type="text"
-                        value={row.teacherName}
-                        onChange={(e) =>
-                          onUpdateRowFields?.(row.id, { teacherName: e.target.value })
-                        }
-                        placeholder="शिक्षकाचे नाव..."
-                        className="w-full text-center px-1 py-1 rounded-md bg-transparent hover:bg-slate-100/70 focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-[11px] font-semibold text-slate-900"
-                      />
+                      {editingTextCell?.rowId === row.id && editingTextCell.field === 'teacherName' ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={row.teacherName}
+                          onChange={(e) =>
+                            onUpdateRowFields?.(row.id, { teacherName: e.target.value })
+                          }
+                          onBlur={() => setEditingTextCell(null)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Escape') {
+                              setEditingTextCell(null);
+                            }
+                          }}
+                          placeholder="शिक्षकाचे नाव..."
+                          className="w-full text-center px-1.5 py-1 rounded-md bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-900"
+                        />
+                      ) : (
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() =>
+                            setEditingTextCell({ rowId: row.id, field: 'teacherName' })
+                          }
+                          onFocus={() =>
+                            setEditingTextCell({ rowId: row.id, field: 'teacherName' })
+                          }
+                          className="w-full px-1.5 py-1 rounded-md hover:bg-slate-100/70 text-[11px] sm:text-xs font-semibold text-slate-900 text-center whitespace-normal break-words leading-snug cursor-text min-h-[26px] flex items-center justify-center"
+                        >
+                          {row.teacherName || (
+                            <span className="text-slate-400 font-normal">शिक्षकाचे नाव...</span>
+                          )}
+                        </div>
+                      )}
                     </td>
 
                     {visibleSocieties.map((soc) => {
@@ -722,7 +776,7 @@ export function TallySheetTable({
                 <td className="lg:sticky lg:left-[40px] lg:z-30 bg-slate-800 px-1.5 py-2.5 text-center border-r border-slate-700">
                   फिल्टर केलेली एकूण बेरीज
                 </td>
-                <td className="lg:sticky lg:left-[165px] lg:z-30 bg-slate-800 px-1.5 py-2.5 text-center border-r-2 border-slate-700">
+                <td className="lg:sticky lg:left-[195px] lg:z-30 bg-slate-800 px-1.5 py-2.5 text-center border-r-2 border-slate-700">
                   {visibleSummary.teacherCount} शिक्षक
                 </td>
                 {visibleSocieties.map((soc) => (
