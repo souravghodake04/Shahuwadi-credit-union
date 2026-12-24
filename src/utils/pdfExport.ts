@@ -39,29 +39,32 @@ function buildPdfHtml(
         background: #ffffff;
         color: #111111;
         font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
-        line-height: 1.5;
+        line-height: 1.4;
         font-size: 11px;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
       }
       .page-wrap {
         width: 100%;
-        padding: 8px 4px;
+        padding: 4px 2px;
         background: #ffffff;
       }
       .doc-header {
         text-align: center;
-        border-bottom: 2px solid #111111;
-        padding-bottom: 12px;
-        margin-bottom: 14px;
+        border-bottom: 1.5px solid #111111;
+        padding-bottom: 7px;
+        margin-bottom: 9px;
       }
       .doc-header h1 {
         margin: 0;
-        font-size: 20px;
+        font-size: 19px;
         font-weight: 800;
         color: #000000;
+        letter-spacing: -0.01em;
       }
       .doc-header .subtitle {
-        margin: 5px 0 0;
-        font-size: 13px;
+        margin: 3px 0 0;
+        font-size: 12.5px;
         font-weight: 700;
         color: #111111;
       }
@@ -69,9 +72,9 @@ function buildPdfHtml(
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 11.5px;
+        font-size: 11px;
         color: #111111;
-        margin-bottom: 14px;
+        margin-bottom: 9px;
       }
       table {
         width: 100%;
@@ -79,17 +82,19 @@ function buildPdfHtml(
         font-size: 11px;
       }
       th, td {
-        border: 1px solid #222222;
-        padding: 9px 11px;
+        border: 1px solid #333333;
+        padding: 5px 8px;
         vertical-align: middle;
+        overflow-wrap: break-word;
+        word-break: normal;
       }
       th {
-        background: #f2f2f2;
+        background: #ebebeb;
         color: #000000;
         font-weight: 800;
         font-size: 11px;
         text-align: left;
-        border-bottom: 2px solid #111111;
+        border-bottom: 1.5px solid #111111;
       }
       th.center, td.center { text-align: center; }
       th.right, td.right { text-align: right; }
@@ -105,16 +110,16 @@ function buildPdfHtml(
         background: #f2f2f2;
         color: #000000;
         font-weight: 800;
-        font-size: 12px;
-        border-top: 2px solid #111111;
+        font-size: 11px;
+        border-top: 1.5px solid #111111;
       }
       .sign-footer {
-        margin-top: 48px;
-        padding-top: 14px;
+        margin-top: 22px;
+        padding-top: 8px;
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
-        font-size: 11.5px;
+        font-size: 11px;
         color: #111111;
       }
       .sign-box {
@@ -299,8 +304,8 @@ async function downloadHtmlAsPdf(
 
     const pageW = orientation === 'landscape' ? 297 : 210;
     const pageH = orientation === 'landscape' ? 210 : 297;
-    const marginX = 10;
-    const marginY = 10;
+    const marginX = 7;
+    const marginY = 7;
     const contentWidth = pageW - marginX * 2;
     const usableHeight = pageH - marginY * 2;
     const maxPageDomHeight = (usableHeight / contentWidth) * pageWidthPx;
@@ -308,6 +313,16 @@ async function downloadHtmlAsPdf(
     const table = target.querySelector('table');
     const tbody = table?.querySelector('tbody');
     const bodyRows = tbody ? Array.from(tbody.querySelectorAll('tr')) : [];
+
+    // Auto-adjust text size & cell padding for longer tables so fewer pages are used
+    if (table && bodyRows.length > 25 && target.scrollHeight > maxPageDomHeight) {
+      table.style.fontSize = '10px';
+      table.querySelectorAll<HTMLElement>('th, td').forEach((cell) => {
+        cell.style.padding = '3.5px 6px';
+        cell.style.fontSize = '10px';
+        cell.style.lineHeight = '1.32';
+      });
+    }
 
     // If everything fits on a single page or there's no multi-row table, render as a single page
     if (target.scrollHeight <= maxPageDomHeight || !table || !tbody || bodyRows.length === 0) {
@@ -343,13 +358,13 @@ async function downloadHtmlAsPdf(
       const signFooter = target.querySelector('.sign-footer');
 
       const headerHeight =
-        (docHeader ? docHeader.getBoundingClientRect().height + 14 : 0) +
-        (metaBar ? metaBar.getBoundingClientRect().height + 14 : 0) +
+        (docHeader ? docHeader.getBoundingClientRect().height + 8 : 0) +
+        (metaBar ? metaBar.getBoundingClientRect().height + 8 : 0) +
         (thead ? thead.getBoundingClientRect().height : 0) +
-        20; // page-wrap vertical padding & safety buffer
+        10; // page-wrap vertical padding & safety buffer
 
       const tfootHeight = tfoot ? tfoot.getBoundingClientRect().height : 0;
-      const signFooterHeight = signFooter ? signFooter.getBoundingClientRect().height + 48 : 0;
+      const signFooterHeight = signFooter ? signFooter.getBoundingClientRect().height + 22 : 0;
       const rowHeights = bodyRows.map((tr) => tr.getBoundingClientRect().height);
 
       const pageRowGroups: HTMLTableRowElement[][] = [];
@@ -569,7 +584,7 @@ export function exportSingleSocietyTotalPdf(
   const rowsHtml =
     teacherRows.length === 0
       ? `<tr>
-          <td colspan="5" class="center" style="padding: 20px; color: #555555;">
+          <td colspan="4" class="center" style="padding: 20px; color: #555555;">
             या पतसंस्थेसाठी अद्याप कोणत्याही शिक्षकाची कपात रक्कम नोंदवलेली नाही.
           </td>
         </tr>`
@@ -579,7 +594,6 @@ export function exportSingleSocietyTotalPdf(
         <tr>
           <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
           <td>${escapeHtml(cleanKendraName(r.kendra) || '—')}</td>
-          <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
           <td style="font-weight: 700;">${escapeHtml(r.teacherName || '—')}</td>
           <td class="right amount">${escapeHtml(
             formatINR(r.deductions[society.index] ?? 0)
@@ -602,7 +616,6 @@ export function exportSingleSocietyTotalPdf(
         <tr>
           <th class="center" style="width: 58px;">अ नं</th>
           <th style="width: 120px;">केंद्र</th>
-          <th>शाळेचे नाव</th>
           <th>शिक्षकाचे नाव</th>
           <th class="right" style="width: 145px;">कपात रक्कम (₹)</th>
         </tr>
@@ -612,7 +625,7 @@ export function exportSingleSocietyTotalPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="4">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
+          <td colspan="3">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
           <td class="right amount">${escapeHtml(formatINR(totalAmount))}</td>
         </tr>
       </tfoot>
