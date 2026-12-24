@@ -235,7 +235,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
             <thead>
               <tr className="bg-slate-800 text-slate-100 border-b-2 border-slate-700">
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap w-12">अ नं</th>
-                <th className="px-3 py-3 text-left font-bold border-r border-slate-700 whitespace-nowrap">केंद्र</th>
+                <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap">केंद्र</th>
                 <th className="px-3 py-3 text-center font-bold border-r border-slate-700 whitespace-nowrap">शिक्षक</th>
                 {visibleSocieties.map((s) => (
                   <th key={s.id} className="px-2.5 py-3 text-right font-semibold border-r border-slate-700 min-w-[105px] whitespace-nowrap">
@@ -258,7 +258,7 @@ export function KendraSummaryView({ rows, societyNames, extraSocieties = [], hid
                   <td className="px-3 py-2.5 text-center font-semibold text-slate-600 border-r border-slate-200 tabular-nums">
                     {idx + 1}
                   </td>
-                  <td className="px-3 py-2.5 font-bold text-indigo-700 border-r border-slate-200 whitespace-nowrap">
+                  <td className="px-3 py-2.5 text-center font-bold text-indigo-700 border-r border-slate-200 whitespace-nowrap">
                     {k.kendra}
                   </td>
                   <td className="px-3 py-2.5 text-center border-r border-slate-200 tabular-nums">

@@ -551,8 +551,8 @@ export function SocietySummaryView({
             <thead>
               <tr className="bg-slate-800 text-slate-100 border-b-2 border-slate-700">
                 <th className="px-3 py-2.5 text-center font-bold border-r border-slate-700">अ नं</th>
-                <th className="px-3 py-2.5 text-left font-bold border-r border-slate-700">केंद्र</th>
-                <th className="px-3 py-2.5 text-left font-bold border-r border-slate-700 min-w-[180px]">शिक्षकाचे नाव</th>
+                <th className="px-3 py-2.5 text-center font-bold border-r border-slate-700">केंद्र</th>
+                <th className="px-3 py-2.5 text-center font-bold border-r border-slate-700 min-w-[180px]">शिक्षकाचे नाव</th>
                 {visibleSocieties.map((soc) => (
                   <th
                     key={soc.id}
@@ -587,19 +587,19 @@ export function SocietySummaryView({
                       <td className="px-3 py-2 text-center text-slate-500 border-r border-slate-200 tabular-nums">
                         {r.serialNo || '—'}
                       </td>
-                      <td className="px-3 py-2 font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap">
+                      <td className="px-3 py-2 text-center font-medium text-slate-700 border-r border-slate-200 whitespace-nowrap">
                         {r.kendra}
                       </td>
-                      <td className="p-1 border-r border-slate-200">
+                      <td className="p-1 text-center border-r border-slate-200">
                         {onUpdateTeacherName ? (
                           <input
                             type="text"
                             value={r.teacherName}
                             onChange={(e) => onUpdateTeacherName(r.id, e.target.value)}
-                            className="w-full px-2 py-1 rounded-md font-bold text-indigo-800 bg-transparent hover:bg-[#dde6f2] focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs"
+                            className="w-full text-center px-2 py-1 rounded-md font-bold text-indigo-800 bg-transparent hover:bg-[#dde6f2] focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs"
                           />
                         ) : (
-                          <span className="px-2 py-1 font-bold text-indigo-700 whitespace-nowrap block">
+                          <span className="px-2 py-1 font-bold text-indigo-700 whitespace-nowrap block text-center">
                             {r.teacherName}
                           </span>
                         )}
