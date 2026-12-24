@@ -39,7 +39,7 @@ function buildPdfHtml(
         background: #ffffff;
         color: #111111;
         font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
-        line-height: 1.4;
+        line-height: 1.48;
         font-size: 13px;
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
@@ -60,7 +60,7 @@ function buildPdfHtml(
         font-size: 22px;
         font-weight: 800;
         color: #000000;
-        letter-spacing: -0.01em;
+        line-height: 1.35;
       }
       .doc-header .subtitle {
         margin: 3px 0 0;
@@ -83,7 +83,8 @@ function buildPdfHtml(
       }
       th, td {
         border: 1px solid #333333;
-        padding: 5px 8px;
+        padding: 6px 8px;
+        line-height: 1.48;
         vertical-align: middle;
         text-align: center;
         overflow-wrap: break-word;
@@ -94,6 +95,7 @@ function buildPdfHtml(
         color: #000000;
         font-weight: 800;
         font-size: 13px;
+        line-height: 1.45;
         text-align: center;
         border-bottom: 1.5px solid #111111;
       }
@@ -102,7 +104,6 @@ function buildPdfHtml(
         background: #fafafa;
       }
       .amount {
-        font-weight: 700;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
@@ -550,13 +551,6 @@ export function exportAllSocietiesTotalsPdf(
         </tr>
       </tfoot>
     </table>
-    <div class="sign-footer">
-      <span>महिना व वर्ष: ${escapeHtml(monthYearLabel)}</span>
-      <div class="sign-box">
-        <div class="sign-line"></div>
-        <span>स्वाक्षरी / शिक्का</span>
-      </div>
-    </div>
   `;
 
   void downloadHtmlAsPdf(`${mainTitle} - सर्व ${societyCountMr} पतसंस्था (${monthYearLabel})`, bodyHtml);
@@ -593,8 +587,8 @@ export function exportSingleSocietyTotalPdf(
             (r, idx) => `
         <tr>
           <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
-          <td>${escapeHtml(cleanKendraName(r.kendra) || '—')}</td>
-          <td style="font-weight: 700;">${escapeHtml(r.teacherName || '—')}</td>
+          <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
+          <td>${escapeHtml(r.teacherName || '—')}</td>
           <td class="right amount">${escapeHtml(
             formatINR(r.deductions[society.index] ?? 0)
           )}</td>
@@ -614,10 +608,10 @@ export function exportSingleSocietyTotalPdf(
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 58px;">अ नं</th>
-          <th style="width: 120px;">केंद्र</th>
+          <th class="center" style="width: 52px;">अ नं</th>
+          <th>शाळेचे नाव</th>
           <th>शिक्षकाचे नाव</th>
-          <th class="right" style="width: 145px;">कपात रक्कम (₹)</th>
+          <th class="right" style="width: 130px;">कपात रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -630,13 +624,6 @@ export function exportSingleSocietyTotalPdf(
         </tr>
       </tfoot>
     </table>
-    <div class="sign-footer">
-      <span>महिना व वर्ष: ${escapeHtml(monthYearLabel)}</span>
-      <div class="sign-box">
-        <div class="sign-line"></div>
-        <span>स्वाक्षरी / शिक्का</span>
-      </div>
-    </div>
   `;
 
   void downloadHtmlAsPdf(society.name, bodyHtml);
@@ -693,7 +680,7 @@ export function exportKendraMatrixPdf(
   const societyHeaders = visibleSocieties
     .map(
       (s) =>
-        `<th class="center" style="font-size: 12.5px; line-height: 1.35; padding: 6px 5px;">${escapeHtml(s.shortName)}</th>`
+        `<th class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${escapeHtml(s.shortName)}</th>`
     )
     .join('');
 
@@ -701,21 +688,21 @@ export function exportKendraMatrixPdf(
     .map(
       (k, idx) => `
       <tr>
-        <td class="center" style="font-size: 12.5px; padding: 6px 5px;">${idx + 1}</td>
-        <td class="center" style="font-size: 12.5px; font-weight: 700; padding: 6px 6px; white-space: nowrap;">${escapeHtml(k.kendra)}</td>
-        <td class="center amount" style="font-size: 12.5px; padding: 6px 5px;">${k.teacherCount}</td>
+        <td class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${idx + 1}</td>
+        <td class="center" style="font-size: 11.5px; line-height: 1.4; font-weight: 700; padding: 5px 4px; white-space: nowrap;">${escapeHtml(k.kendra)}</td>
+        <td class="center amount" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${k.teacherCount}</td>
         ${visibleSocieties
           .map(
             (s) =>
-              `<td class="center amount" style="font-size: 12.5px; padding: 6px 5px;">${escapeHtml(
+              `<td class="center amount" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${escapeHtml(
                 formatNumberIN(k.societyTotals[s.index] ?? 0)
               )}</td>`
           )
           .join('')}
-        <td class="center amount" style="font-size: 13px; font-weight: 700; padding: 6px 6px;">${escapeHtml(
+        <td class="center amount" style="font-size: 12px; line-height: 1.4; font-weight: 700; padding: 5px 4px;">${escapeHtml(
           formatNumberIN(k.enteredTotal)
         )}</td>
-        <td class="center amount" style="font-size: 13px; font-weight: 700; padding: 6px 6px;">${escapeHtml(
+        <td class="center amount" style="font-size: 12px; line-height: 1.4; font-weight: 700; padding: 5px 4px;">${escapeHtml(
           formatNumberIN(k.expectedTotal)
         )}</td>
       </tr>`
@@ -734,12 +721,12 @@ export function exportKendraMatrixPdf(
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 42px; font-size: 12.5px; padding: 6px 5px;">अ नं</th>
-          <th class="center" style="font-size: 12.5px; padding: 6px 6px;">केंद्र</th>
-          <th class="center" style="width: 56px; font-size: 12.5px; padding: 6px 5px;">शिक्षक</th>
+          <th class="center" style="width: 38px; font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">अ नं</th>
+          <th class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">केंद्र</th>
+          <th class="center" style="width: 50px; font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">शिक्षक</th>
           ${societyHeaders}
-          <th class="center" style="font-size: 13px; padding: 6px 6px;">एकूण</th>
-          <th class="center" style="font-size: 13px; padding: 6px 6px;">अपेक्षित कपात</th>
+          <th class="center" style="font-size: 12px; line-height: 1.4; padding: 5px 4px;">एकूण</th>
+          <th class="center" style="font-size: 12px; line-height: 1.4; padding: 5px 4px;">अपेक्षित कपात</th>
         </tr>
       </thead>
       <tbody>
@@ -747,34 +734,25 @@ export function exportKendraMatrixPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="2" class="center" style="font-size: 13.5px; padding: 7px 6px;">एकूण बेरीज</td>
-          <td class="center amount" style="font-size: 13px; padding: 7px 5px;">${totalTeachers}</td>
+          <td colspan="2" class="center" style="font-size: 12.5px; line-height: 1.4; padding: 6px 4px;">एकूण बेरीज</td>
+          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${totalTeachers}</td>
           ${societyGrand
             .map(
               (val) =>
-                `<td class="center amount" style="font-size: 13px; padding: 7px 5px;">${escapeHtml(
+                `<td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
                   formatNumberIN(val)
                 )}</td>`
             )
             .join('')}
-          <td class="center amount" style="font-size: 13.5px; padding: 7px 6px;">${escapeHtml(
+          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
             formatNumberIN(totalEntered)
           )}</td>
-          <td class="center amount" style="font-size: 13.5px; padding: 7px 6px;">${escapeHtml(
+          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
             formatNumberIN(totalExpected)
           )}</td>
         </tr>
       </tfoot>
     </table>
-    <div class="sign-footer" style="font-size: 13px;">
-      <span>एकूण नोंदवलेली रक्कम: <strong>${escapeHtml(formatINR(totalEntered))}</strong> (${escapeHtml(
-        formatMarathiAmountInWords(totalEntered)
-      )})</span>
-      <div class="sign-box">
-        <div class="sign-line"></div>
-        <span>स्वाक्षरी / शिक्का</span>
-      </div>
-    </div>
   `;
 
   void downloadHtmlAsPdf(
