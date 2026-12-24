@@ -40,7 +40,8 @@ function buildPdfHtml(
         color: #111111;
         font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
         line-height: 1.48;
-        font-size: 13px;
+        font-size: 15px;
+        text-align: center;
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
       }
@@ -52,41 +53,44 @@ function buildPdfHtml(
       .doc-header {
         text-align: center;
         border-bottom: 1.5px solid #111111;
-        padding-bottom: 7px;
-        margin-bottom: 9px;
+        padding-bottom: 4px;
+        margin-bottom: 5px;
       }
       .doc-header h1 {
         margin: 0;
-        font-size: 22px;
+        font-size: 23px;
         font-weight: 800;
         color: #000000;
-        line-height: 1.35;
+        line-height: 1.28;
       }
       .doc-header .subtitle {
-        margin: 3px 0 0;
-        font-size: 14.5px;
+        margin: 2px 0 0;
+        font-size: 15.5px;
         font-weight: 700;
         color: #111111;
       }
       .meta-bar {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        font-size: 13px;
+        justify-content: center;
+        gap: 24px;
+        text-align: center;
+        font-size: 14.5px;
         color: #111111;
-        margin-bottom: 9px;
+        margin-bottom: 5px;
       }
       table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 13px;
+        font-size: 15px;
+        text-align: center;
       }
       th, td {
         border: 1px solid #333333;
-        padding: 6px 8px;
-        line-height: 1.48;
-        vertical-align: middle;
-        text-align: center;
+        padding: 8px 4px;
+        line-height: 1.45;
+        vertical-align: middle !important;
+        text-align: center !important;
         overflow-wrap: break-word;
         word-break: normal;
       }
@@ -94,12 +98,13 @@ function buildPdfHtml(
         background: #ebebeb;
         color: #000000;
         font-weight: 800;
-        font-size: 13px;
-        line-height: 1.45;
-        text-align: center;
+        font-size: 15px;
+        padding: 5px 4px;
+        line-height: 1.32;
+        text-align: center !important;
         border-bottom: 1.5px solid #111111;
       }
-      th.center, td.center, th.right, td.right { text-align: center; }
+      th.center, td.center, th.right, td.right { text-align: center !important; }
       tbody tr:nth-child(even) {
         background: #fafafa;
       }
@@ -111,7 +116,7 @@ function buildPdfHtml(
         background: #f2f2f2;
         color: #000000;
         font-weight: 800;
-        font-size: 13.5px;
+        font-size: 15.5px;
         border-top: 1.5px solid #111111;
       }
       .sign-footer {
@@ -305,9 +310,10 @@ async function downloadHtmlAsPdf(
 
     const pageW = orientation === 'landscape' ? 297 : 210;
     const pageH = orientation === 'landscape' ? 210 : 297;
-    const marginX = 5;
+    const marginLeft = 9; // Left margin for hole-punching / filing (reduced by 50%)
+    const marginRight = 5;
     const marginY = 5;
-    const contentWidth = pageW - marginX * 2;
+    const contentWidth = pageW - marginLeft - marginRight;
     const usableHeight = pageH - marginY * 2;
     const maxPageDomHeight = (usableHeight / contentWidth) * pageWidthPx;
 
@@ -317,11 +323,11 @@ async function downloadHtmlAsPdf(
 
     // Auto-adjust text size & cell padding for longer tables so fewer pages are used
     if (table && bodyRows.length > 25 && target.scrollHeight > maxPageDomHeight) {
-      table.style.fontSize = '11.5px';
+      table.style.fontSize = '13.5px';
       table.querySelectorAll<HTMLElement>('th, td').forEach((cell) => {
-        cell.style.padding = '3.5px 6px';
-        cell.style.fontSize = '11.5px';
-        cell.style.lineHeight = '1.32';
+        cell.style.padding = '5.5px 4px';
+        cell.style.fontSize = '13.5px';
+        cell.style.lineHeight = '1.42';
       });
     }
 
@@ -341,13 +347,13 @@ async function downloadHtmlAsPdf(
       let heightLeft = imgHeight;
       let positionY = marginY;
 
-      pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
+      pdf.addImage(imgData, 'PNG', marginLeft, positionY, contentWidth, imgHeight);
       heightLeft -= usableHeight;
 
       while (heightLeft > 0) {
         positionY -= usableHeight;
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', marginX, positionY, contentWidth, imgHeight);
+        pdf.addImage(imgData, 'PNG', marginLeft, positionY, contentWidth, imgHeight);
         heightLeft -= usableHeight;
       }
     } else {
@@ -456,7 +462,7 @@ async function downloadHtmlAsPdf(
         if (p > 0) {
           pdf.addPage();
         }
-        pdf.addImage(imgData, 'PNG', marginX, marginY, contentWidth, imgHeight);
+        pdf.addImage(imgData, 'PNG', marginLeft, marginY, contentWidth, imgHeight);
       }
     }
 
@@ -518,7 +524,7 @@ export function exportAllSocietiesTotalsPdf(
         <td class="center">${s.serial}</td>
         <td>${escapeHtml(s.name)}</td>
         <td class="center amount">${s.memberCount}</td>
-        <td class="right amount">${escapeHtml(formatINR(s.total))}</td>
+        <td class="center amount">${escapeHtml(formatINR(s.total))}</td>
       </tr>`
     )
     .join('');
@@ -535,10 +541,10 @@ export function exportAllSocietiesTotalsPdf(
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 60px;">अ नं</th>
+          <th class="center" style="width: 48px;">अ नं</th>
           <th>पतसंस्थेचे नाव</th>
-          <th class="center" style="width: 120px;">सभासद संख्या</th>
-          <th class="right" style="width: 185px;">एकूण रक्कम (₹)</th>
+          <th class="center" style="width: 95px;">सभासद संख्या</th>
+          <th class="center" style="width: 140px;">एकूण रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -547,7 +553,7 @@ export function exportAllSocietiesTotalsPdf(
       <tfoot>
         <tr>
           <td colspan="3">एकूण रक्कम (${escapeHtml(formatMarathiAmountInWords(grandTotal))})</td>
-          <td class="right amount">${escapeHtml(formatINR(grandTotal))}</td>
+          <td class="center amount">${escapeHtml(formatINR(grandTotal))}</td>
         </tr>
       </tfoot>
     </table>
@@ -589,7 +595,7 @@ export function exportSingleSocietyTotalPdf(
           <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
           <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
           <td>${escapeHtml(r.teacherName || '—')}</td>
-          <td class="right amount">${escapeHtml(
+          <td class="center amount">${escapeHtml(
             formatINR(r.deductions[society.index] ?? 0)
           )}</td>
         </tr>`
@@ -608,10 +614,10 @@ export function exportSingleSocietyTotalPdf(
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 52px;">अ नं</th>
+          <th class="center" style="width: 42px;">अ नं</th>
           <th>शाळेचे नाव</th>
           <th>शिक्षकाचे नाव</th>
-          <th class="right" style="width: 130px;">कपात रक्कम (₹)</th>
+          <th class="center" style="width: 105px;">कपात रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -620,7 +626,7 @@ export function exportSingleSocietyTotalPdf(
       <tfoot>
         <tr>
           <td colspan="3">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
-          <td class="right amount">${escapeHtml(formatINR(totalAmount))}</td>
+          <td class="center amount">${escapeHtml(formatINR(totalAmount))}</td>
         </tr>
       </tfoot>
     </table>
@@ -680,7 +686,7 @@ export function exportKendraMatrixPdf(
   const societyHeaders = visibleSocieties
     .map(
       (s) =>
-        `<th class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${escapeHtml(s.shortName)}</th>`
+        `<th class="center" style="font-size: 12.5px; line-height: 1.32; padding: 4px 3px;">${escapeHtml(s.shortName)}</th>`
     )
     .join('');
 
@@ -688,21 +694,21 @@ export function exportKendraMatrixPdf(
     .map(
       (k, idx) => `
       <tr>
-        <td class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${idx + 1}</td>
-        <td class="center" style="font-size: 11.5px; line-height: 1.4; font-weight: 700; padding: 5px 4px; white-space: nowrap;">${escapeHtml(k.kendra)}</td>
-        <td class="center amount" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${k.teacherCount}</td>
+        <td class="center" style="font-size: 12.5px; line-height: 1.45; padding: 6px 3px;">${idx + 1}</td>
+        <td class="center" style="font-size: 12.5px; line-height: 1.45; font-weight: 700; padding: 6px 4px; white-space: nowrap;">${escapeHtml(k.kendra)}</td>
+        <td class="center amount" style="font-size: 12.5px; line-height: 1.45; padding: 6px 3px;">${k.teacherCount}</td>
         ${visibleSocieties
           .map(
             (s) =>
-              `<td class="center amount" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">${escapeHtml(
+              `<td class="center amount" style="font-size: 12.5px; line-height: 1.45; padding: 6px 3px;">${escapeHtml(
                 formatNumberIN(k.societyTotals[s.index] ?? 0)
               )}</td>`
           )
           .join('')}
-        <td class="center amount" style="font-size: 12px; line-height: 1.4; font-weight: 700; padding: 5px 4px;">${escapeHtml(
+        <td class="center amount" style="font-size: 13px; line-height: 1.45; font-weight: 700; padding: 6px 3px;">${escapeHtml(
           formatNumberIN(k.enteredTotal)
         )}</td>
-        <td class="center amount" style="font-size: 12px; line-height: 1.4; font-weight: 700; padding: 5px 4px;">${escapeHtml(
+        <td class="center amount" style="font-size: 13px; line-height: 1.45; font-weight: 700; padding: 6px 3px;">${escapeHtml(
           formatNumberIN(k.expectedTotal)
         )}</td>
       </tr>`
@@ -714,19 +720,19 @@ export function exportKendraMatrixPdf(
       <h1>${escapeHtml(mainTitle)}</h1>
       <p class="subtitle">केंद्रनिहाय व पतसंस्थानिहाय एकत्रित तक्ता (Kendra-wise Matrix)</p>
     </div>
-    <div class="meta-bar" style="font-size: 13px;">
+    <div class="meta-bar" style="font-size: 14px;">
       <span>एकूण केंद्रे: <strong>${uniqueKendraStats.length}</strong> • एकूण शिक्षक: <strong>${totalTeachers}</strong></span>
       <span>महिना व वर्ष: <strong>${escapeHtml(monthYearLabel)}</strong></span>
     </div>
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 38px; font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">अ नं</th>
-          <th class="center" style="font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">केंद्र</th>
-          <th class="center" style="width: 50px; font-size: 11.5px; line-height: 1.4; padding: 5px 4px;">शिक्षक</th>
+          <th class="center" style="width: 32px; font-size: 12.5px; line-height: 1.32; padding: 4px 3px;">अ नं</th>
+          <th class="center" style="font-size: 12.5px; line-height: 1.32; padding: 4px 4px;">केंद्र</th>
+          <th class="center" style="width: 44px; font-size: 12.5px; line-height: 1.32; padding: 4px 3px;">शिक्षक</th>
           ${societyHeaders}
-          <th class="center" style="font-size: 12px; line-height: 1.4; padding: 5px 4px;">एकूण</th>
-          <th class="center" style="font-size: 12px; line-height: 1.4; padding: 5px 4px;">अपेक्षित कपात</th>
+          <th class="center" style="font-size: 13px; line-height: 1.32; padding: 4px 3px;">एकूण</th>
+          <th class="center" style="font-size: 13px; line-height: 1.32; padding: 4px 3px;">अपेक्षित कपात</th>
         </tr>
       </thead>
       <tbody>
@@ -734,20 +740,20 @@ export function exportKendraMatrixPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="2" class="center" style="font-size: 12.5px; line-height: 1.4; padding: 6px 4px;">एकूण बेरीज</td>
-          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${totalTeachers}</td>
+          <td colspan="2" class="center" style="font-size: 13.5px; line-height: 1.4; padding: 6px 4px;">एकूण बेरीज</td>
+          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${totalTeachers}</td>
           ${societyGrand
             .map(
               (val) =>
-                `<td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
+                `<td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
                   formatNumberIN(val)
                 )}</td>`
             )
             .join('')}
-          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
+          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
             formatNumberIN(totalEntered)
           )}</td>
-          <td class="center amount" style="font-size: 12px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
+          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
             formatNumberIN(totalExpected)
           )}</td>
         </tr>
