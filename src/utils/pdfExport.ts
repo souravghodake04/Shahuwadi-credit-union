@@ -96,8 +96,9 @@ function buildPdfHtml(
         white-space: nowrap;
         border-bottom: 2px solid #111111;
       }
-      th.center, td.center, th.right, td.right { text-align: center !important; }
-      th *, td *, .doc-header *, .meta-bar * { text-align: center !important; }
+      th.center, td.center { text-align: center !important; }
+      th.right, td.right { text-align: right !important; }
+      .doc-header *, .meta-bar * { text-align: center !important; }
       tbody tr:nth-child(even) {
         background: #fafafa;
       }
@@ -543,7 +544,7 @@ export function exportAllSocietiesTotalsPdf(
         <td class="center">${s.serial}</td>
         <td>${escapeHtml(s.name)}</td>
         <td class="center amount">${s.memberCount}</td>
-        <td class="center amount">${escapeHtml(formatINR(s.total))}</td>
+        <td class="right amount">${escapeHtml(formatINR(s.total))}</td>
       </tr>`
     )
     .join('');
@@ -563,7 +564,7 @@ export function exportAllSocietiesTotalsPdf(
           <th class="center" style="width: 48px;">अ नं</th>
           <th>पतसंस्थेचे नाव</th>
           <th class="center" style="width: 95px;">सभासद संख्या</th>
-          <th class="center" style="width: 140px;">एकूण रक्कम (₹)</th>
+          <th class="right" style="width: 140px;">एकूण रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -719,7 +720,7 @@ export function exportKendraMatrixPdf(
         ${visibleSocieties
           .map(
             (s) =>
-              `<td class="center amount" style="font-size: 12.5px; line-height: 1.35; padding: 5px 4px 11px 4px;">${escapeHtml(
+              `<td class="right amount" style="font-size: 12.5px; line-height: 1.35; padding: 5px 4px 11px 4px;">${escapeHtml(
                 formatNumberIN(k.societyTotals[s.index] ?? 0)
               )}</td>`
           )
@@ -750,8 +751,8 @@ export function exportKendraMatrixPdf(
           <th class="center" style="font-size: 12.5px; line-height: 1.35; padding: 5px 5px 10px 5px;">केंद्र</th>
           <th class="center" style="width: 46px; font-size: 12.5px; line-height: 1.35; padding: 5px 4px 10px 4px;">शिक्षक</th>
           ${societyHeaders}
-          <th class="center" style="font-size: 13px; line-height: 1.35; padding: 5px 4px 10px 4px;">एकूण</th>
-          <th class="center" style="font-size: 13px; line-height: 1.35; padding: 5px 4px 10px 4px;">अपेक्षित कपात</th>
+          <th class="right" style="font-size: 13px; line-height: 1.35; padding: 5px 4px 10px 4px;">एकूण</th>
+          <th class="right" style="font-size: 13px; line-height: 1.35; padding: 5px 4px 10px 4px;">अपेक्षित कपात</th>
         </tr>
       </thead>
       <tbody>
