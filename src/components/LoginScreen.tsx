@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   User,
   Lock,
@@ -14,19 +14,25 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { AppUser, AuthSession, UserRole } from '../types/auth';
+import { verifyPassword } from '../utils/passwordHash';
 
 type AuthMode = 'login' | 'register' | 'forgot';
+type LoginPortal = 'admin' | 'user';
 
 interface LoginScreenProps {
   users: AppUser[];
+  isLoadingUsers?: boolean;
+  isFirebaseConfigured?: boolean;
   skipSplash?: boolean;
   onLogin: (session: AuthSession) => void;
-  onRegister: (newUser: Omit<AppUser, 'id' | 'createdAt'>) => void;
-  onResetPassword: (userId: string, newPassword: string) => void;
+  onRegister: (newUser: Omit<AppUser, 'id' | 'createdAt'>) => Promise<boolean> | boolean;
+  onResetPassword: (userId: string, newPassword: string) => Promise<boolean> | boolean;
 }
 
 export function LoginScreen({
   users,
+  isLoadingUsers = false,
+  isFirebaseConfigured = true,
   skipSplash = false,
   onLogin,
   onRegister,
@@ -44,7 +50,9 @@ export function LoginScreen({
       window.clearTimeout(hideTimer);
     };
   }, [skipSplash]);
+
   const [mode, setMode] = useState<AuthMode>('login');
+  const [loginPortal, setLoginPortal] = useState<LoginPortal>('admin');
 
   // Login fields
   const [identifier, setIdentifier] = useState('');
@@ -55,7 +63,7 @@ export function LoginScreen({
   const [regName, setRegName] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
-  const [regRole, setRegRole] = useState<UserRole>('user');
+  const [regRole, setRegRole] = useState<UserRole>('admin');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
@@ -68,6 +76,12 @@ export function LoginScreen({
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const hasAnyAdmin = useMemo(
+    () => users.some((u) => u.role === 'admin'),
+    [users]
+  );
 
   const findUser = (query: string) => {
     const q = query.trim().toLowerCase();
@@ -93,8 +107,19 @@ export function LoginScreen({
     [forgotIdentifier, users]
   );
 
-  const switchMode = (nextMode: AuthMode) => {
+  const switchMode = (nextMode: AuthMode, preferredRole?: UserRole) => {
     setMode(nextMode);
+    if (preferredRole) {
+      setRegRole(preferredRole);
+    } else if (nextMode === 'register') {
+      setRegRole(hasAnyAdmin ? 'user' : 'admin');
+    }
+    setError('');
+    setSuccess('');
+  };
+
+  const switchPortal = (nextPortal: LoginPortal) => {
+    setLoginPortal(nextPortal);
     setError('');
     setSuccess('');
   };
@@ -109,7 +134,7 @@ export function LoginScreen({
       (u) =>
         (u.username.toLowerCase() === q ||
           (u.email && u.email.toLowerCase() === q)) &&
-        u.password === password
+        verifyPassword(password, u.password)
     );
 
     if (!matched) {
@@ -122,28 +147,43 @@ export function LoginScreen({
       return;
     }
 
+    const canAccessAdminPanel =
+      matched.role === 'admin' || Boolean(matched.canAccessAdminPanel);
+
+    if (loginPortal === 'admin' && !canAccessAdminPanel) {
+      setError(
+        'या खात्याला अ‍ॅडमिन पॅनेलचा प्रवेश (Admin Panel Access) नाही. कृपया "User लॉगिन" वापरा किंवा अ‍ॅडमिनकडून परवानगी घ्या.'
+      );
+      return;
+    }
+
     onLogin({
       userId: matched.id,
       username: matched.username,
       email: matched.email,
       displayName: matched.displayName,
       role: matched.role,
+      canEditAll: matched.role === 'admin' ? true : Boolean(matched.canEditAll),
+      canAccessAdminPanel,
+      loginPortal,
     });
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
+    if (!isFirebaseConfigured) {
+      setError('Firebase कनेक्शन उपलब्ध नाही. कृपया .env.local तपासा.');
+      return;
+    }
+
     const cleanName = regName.trim();
     const cleanUser = regUsername.trim().toLowerCase();
     const cleanEmail = regEmail.trim().toLowerCase();
-    const hasAdmin = users.some((u) => u.role === 'admin');
-    if (regRole === 'admin' && hasAdmin) {
-      setError('अ‍ॅडमिन खाते आधीच नोंदणीकृत आहे. फक्त एकच अ‍ॅडमिन नोंदणी करता येते.');
-      return;
-    }
+    const effectiveRole: UserRole = hasAnyAdmin ? 'user' : regRole;
+
     if (!cleanName || !cleanUser || !cleanEmail) {
       setError('कृपया सर्व आवश्यक माहिती भरा.');
       return;
@@ -165,31 +205,52 @@ export function LoginScreen({
       return;
     }
 
-    onRegister({
-      displayName: cleanName,
-      username: cleanUser,
-      email: cleanEmail,
-      password: regPassword,
-      role: regRole,
-      active: true,
-    });
+    setIsSubmitting(true);
+    try {
+      const ok = await onRegister({
+        displayName: cleanName,
+        username: cleanUser,
+        email: cleanEmail,
+        password: regPassword,
+        role: effectiveRole,
+        active: true,
+        canEditAll: effectiveRole === 'admin',
+        canAccessAdminPanel: effectiveRole === 'admin',
+      });
+      if (!ok) {
+        setError('Firebase मध्ये खाते जतन करताना त्रुटी आली. कृपया Firestore Rules तपासा.');
+        return;
+      }
 
-    setIdentifier(cleanEmail);
-    setPassword('');
-    setRegName('');
-    setRegUsername('');
-    setRegEmail('');
-    setRegRole('user');
-    setRegPassword('');
-    setRegConfirmPassword('');
-    setMode('login');
-    setSuccess('खाते तयार झाले! आता तुम्ही थेट लॉगिन करू शकता.');
+      setIdentifier(cleanEmail);
+      setPassword('');
+      setRegName('');
+      setRegUsername('');
+      setRegEmail('');
+      setRegRole('user');
+      setRegPassword('');
+      setRegConfirmPassword('');
+      setLoginPortal(effectiveRole === 'admin' ? 'admin' : 'user');
+      setMode('login');
+      setSuccess(
+        effectiveRole === 'admin'
+          ? 'अ‍ॅडमिन खाते Firebase मध्ये तयार झाले! आता Admin Panel मध्ये लॉगिन करा.'
+          : 'युजर खाते Firebase मध्ये तयार झाले! आता लॉगिन करा.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleForgotSubmit = (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
+
+    if (!isFirebaseConfigured) {
+      setError('Firebase कनेक्शन उपलब्ध नाही. कृपया .env.local तपासा.');
+      return;
+    }
 
     const q = forgotIdentifier.trim().toLowerCase();
     const targetUser = users.find(
@@ -211,31 +272,45 @@ export function LoginScreen({
       return;
     }
 
-    onResetPassword(targetUser.id, forgotNewPassword);
-    setIdentifier(targetUser.email || targetUser.username);
-    setPassword('');
-    setForgotIdentifier('');
-    setForgotNewPassword('');
-    setForgotConfirmPassword('');
-    setMode('login');
-    setSuccess('पासवर्ड बदलला! आता नवीन पासवर्डने लॉगिन करा.');
+    setIsSubmitting(true);
+    try {
+      const ok = await onResetPassword(targetUser.id, forgotNewPassword);
+      if (!ok) {
+        setError('Firebase मध्ये पासवर्ड अपडेट करताना त्रुटी आली.');
+        return;
+      }
+      setIdentifier(targetUser.email || targetUser.username);
+      setPassword('');
+      setForgotIdentifier('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setMode('login');
+      setSuccess('पासवर्ड Firebase मध्ये बदलला! आता नवीन पासवर्डने लॉगिन करा.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const renderRoleBadge = (user: AppUser | null) => {
     if (!user) return null;
     const isAdm = user.role === 'admin';
+    const hasAdminAccess = isAdm || Boolean(user.canAccessAdminPanel);
     return (
       <span
         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-          isAdm ? 'bg-slate-900 text-amber-300' : 'bg-blue-100 text-blue-800'
+          isAdm
+            ? 'bg-slate-900 text-amber-300'
+            : hasAdminAccess
+              ? 'bg-indigo-900 text-amber-200'
+              : 'bg-blue-100 text-blue-800'
         }`}
       >
-        {isAdm ? (
+        {hasAdminAccess ? (
           <ShieldCheck className="w-3 h-3" />
         ) : (
           <User className="w-3 h-3" />
         )}
-        {isAdm ? 'Admin' : 'User'}
+        {isAdm ? 'Admin' : hasAdminAccess ? 'User • Admin Access' : 'User'}
       </span>
     );
   };
@@ -283,7 +358,7 @@ export function LoginScreen({
       <div className="pointer-events-none absolute -top-36 -right-36 w-96 h-96 rounded-full bg-indigo-200/35 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-36 -left-36 w-96 h-96 rounded-full bg-sky-200/30 blur-3xl" />
 
-      <div className="relative w-full max-w-[400px] animate-fade-slide-up my-auto">
+      <div className="relative w-full max-w-[430px] animate-fade-slide-up my-auto">
         {/* Clean Brand Header */}
         <div className="text-center mb-3.5">
           <div className="w-20 h-24 sm:w-24 sm:h-28 mx-auto rounded-2xl overflow-hidden shadow-lg ring-2 ring-indigo-300/70 mb-2.5 bg-[#dde6f2]">
@@ -300,23 +375,94 @@ export function LoginScreen({
 
         {/* Clean Professional Card */}
         <div className="bg-[#dde6f2] rounded-3xl shadow-xl shadow-slate-900/10 border border-indigo-200/80 p-5 sm:p-6">
+          {/* Admin Panel vs User Login Portal Tabs */}
+          {mode === 'login' && (
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-200/80 border border-slate-300/60 mb-4">
+              <button
+                type="button"
+                onClick={() => switchPortal('admin')}
+                className={`py-2 px-3 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  loginPortal === 'admin'
+                    ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-amber-300 shadow-md'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Admin Panel लॉगिन</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchPortal('user')}
+                className={`py-2 px-3 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  loginPortal === 'user'
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                }`}
+              >
+                <User className="w-4 h-4 shrink-0" />
+                <span>User लॉगिन</span>
+              </button>
+            </div>
+          )}
+
           <div className="mb-3.5">
-            <h2 className="text-lg font-extrabold text-slate-900">
+            <div className="flex items-center gap-2">
+              {mode === 'login' && loginPortal === 'admin' && (
+                <span className="p-1.5 rounded-lg bg-slate-900 text-amber-300 shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </span>
+              )}
+              <h2 className="text-lg font-extrabold text-slate-900">
+                {mode === 'login'
+                  ? loginPortal === 'admin'
+                    ? 'अ‍ॅडमिन पॅनेल लॉगिन'
+                    : 'युजर लॉगिन करा'
+                  : mode === 'register'
+                    ? 'नवीन खाते नोंदवा'
+                    : 'पासवर्ड बदला'}
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
               {mode === 'login'
-                ? 'लॉगिन करा'
+                ? loginPortal === 'admin'
+                  ? 'अ‍ॅडमिन पॅनेल (युजर व अ‍ॅडमिन प्रवेश नियंत्रण) उघडण्यासाठी लॉगिन करा'
+                  : 'तुमचा ईमेल (Gmail) किंवा युजरनेम टाकून शीटमध्ये प्रवेश करा'
                 : mode === 'register'
-                  ? 'नवीन खाते नोंदवा'
-                  : 'पासवर्ड बदला'}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {mode === 'login'
-                ? 'तुमचा ईमेल (Gmail) किंवा युजरनेम टाका'
-                : mode === 'register'
-                  ? 'खालील सोपी माहिती भरून खाते सुरू करा'
+                  ? 'खालील सोपी माहिती भरून Firebase मध्ये खाते सुरू करा'
                   : 'खात्याचा ईमेल किंवा युजरनेम टाका'}
             </p>
           </div>
 
+          {!isFirebaseConfigured && (
+            <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+              <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>Firebase configure केलेले नाही. कृपया `.env.local` मध्ये Firebase तपशील भरा.</span>
+            </div>
+          )}
+          {isLoadingUsers && isFirebaseConfigured && (
+            <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800">
+              <span>Firebase डेटाबेसशी जोडले जात आहे...</span>
+            </div>
+          )}
+          {mode === 'login' &&
+            loginPortal === 'admin' &&
+            !isLoadingUsers &&
+            isFirebaseConfigured &&
+            !hasAnyAdmin && (
+              <div className="mb-4 p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 space-y-2">
+                <p className="font-bold">
+                  अद्याप कोणतेही अ‍ॅडमिन खाते Firebase मध्ये नोंदवलेले नाही.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => switchMode('register', 'admin')}
+                  className="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-indigo-950 text-amber-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  पहिले Admin खाते तयार करा
+                </button>
+              </div>
+            )}
           {success && (
             <div className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
@@ -337,7 +483,9 @@ export function LoginScreen({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label className="text-xs font-bold text-slate-700">
-                      ईमेल (Gmail) किंवा युजरनेम
+                      {loginPortal === 'admin'
+                        ? 'अ‍ॅडमिन ईमेल किंवा युजरनेम'
+                        : 'ईमेल (Gmail) किंवा युजरनेम'}
                     </label>
                     {renderRoleBadge(detectedLoginUser)}
                   </div>
@@ -348,7 +496,9 @@ export function LoginScreen({
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="name@gmail.com"
+                      placeholder={
+                        loginPortal === 'admin' ? 'admin@gmail.com' : 'name@gmail.com'
+                      }
                       className="w-full pl-10 pr-4 py-2.5 text-sm font-medium text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                     />
                   </div>
@@ -396,19 +546,34 @@ export function LoginScreen({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                  disabled={isLoadingUsers || isSubmitting || !isFirebaseConfigured}
+                  className={`w-full py-2.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer ${
+                    loginPortal === 'admin'
+                      ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 hover:from-slate-800 hover:to-indigo-900 text-amber-300'
+                      : 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white'
+                  }`}
                 >
-                  <LogIn className="w-4 h-4" />
-                  लॉगिन करा
+                  {loginPortal === 'admin' ? (
+                    <ShieldCheck className="w-4 h-4" />
+                  ) : (
+                    <LogIn className="w-4 h-4" />
+                  )}
+                  {isLoadingUsers
+                    ? 'Firebase लोड होत आहे...'
+                    : loginPortal === 'admin'
+                      ? 'Admin Panel मध्ये लॉगिन करा'
+                      : 'युजर लॉगिन करा'}
                 </button>
               </form>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div className="mt-4 pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs">
                 <span className="text-slate-500">
-                  नवीन आहात?{' '}
+                  नवीन खाते तयार करायचे?{' '}
                   <button
                     type="button"
-                    onClick={() => switchMode('register')}
+                    onClick={() =>
+                      switchMode('register', !hasAnyAdmin ? 'admin' : 'user')
+                    }
                     className="font-bold text-blue-600 hover:underline cursor-pointer"
                   >
                     नोंदणी करा
@@ -472,14 +637,12 @@ export function LoginScreen({
                       खाते प्रकार
                     </label>
                     <select
-                      value={users.some((u) => u.role === 'admin') && regRole === 'admin' ? 'user' : regRole}
+                      value={hasAnyAdmin ? 'user' : regRole}
                       onChange={(e) => setRegRole(e.target.value as UserRole)}
                       className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:bg-[#dde6f2] focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                     >
+                      {!hasAnyAdmin && <option value="admin">Admin</option>}
                       <option value="user">User</option>
-                      {!users.some((u) => u.role === 'admin') && (
-                        <option value="admin">Admin</option>
-                      )}
                     </select>
                   </div>
                 </div>
@@ -529,10 +692,11 @@ export function LoginScreen({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 transition-all cursor-pointer"
+                  disabled={isLoadingUsers || isSubmitting || !isFirebaseConfigured}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 transition-all cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
-                  नोंदणी पूर्ण करा
+                  {isSubmitting ? 'Firebase मध्ये जतन होत आहे...' : 'नोंदणी पूर्ण करा'}
                 </button>
               </form>
 
@@ -620,10 +784,11 @@ export function LoginScreen({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                  disabled={isLoadingUsers || isSubmitting || !isFirebaseConfigured}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                 >
                   <KeyRound className="w-4 h-4" />
-                  पासवर्ड बदला
+                  {isSubmitting ? 'अपडेट होत आहे...' : 'पासवर्ड बदला'}
                 </button>
               </form>
 

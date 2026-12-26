@@ -16,15 +16,34 @@ import {
   User,
   Users,
   ShieldCheck,
+  CloudCheck,
+  CloudUpload,
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
-import { auth, isFirebaseConfigured } from './firebase';
+import { isFirebaseConfigured } from './firebase';
 import {
+  TALLY_YEARS,
+  computeMonthSummary,
+  deleteUserFromCloud,
+  getDefaultHiddenSocieties,
+  getDefaultSocietyNames,
   loadAllMonthsFromCloud,
+  loadTallySheetFromCloud,
+  loadUsersFromCloud,
+  loadYearSummaryFromCloud,
+  migrateAndClearLegacyLocalStorage,
+  recordUserLoginInCloud,
+  saveAppPreferencesToCloud,
+  saveCompleteYearSummaryToCloud,
+  saveSocietySettingsToCloud,
   saveTallySheetToCloud,
-  saveTeacherEntryToCloud,
-  deleteTeacherEntryFromCloud,
+  saveUserToCloud,
+  subscribeSingleUserFromCloud,
+  subscribeSocietySettingsFromCloud,
+  subscribeUsersFromCloud,
+  updateUserInCloud,
+  type MonthSummaryStats,
 } from './services/tallyFirestore';
+import { hashPassword } from './utils/passwordHash';
 import {
   MONTHS,
   SOCIETIES,
@@ -47,48 +66,23 @@ import { OtherDeductionsTable } from './components/OtherDeductionsTable';
 import { MonthlySummaryView } from './components/MonthlySummaryView';
 import { TeacherEditModal } from './components/TeacherEditModal';
 import { LoginScreen } from './components/LoginScreen';
-import { UserAccessModal } from './components/UserAccessModal';
+import { AdminPanelView } from './components/AdminPanelView';
 import { DynamicExcelUploadModal } from './components/DynamicExcelUploadModal';
 import {
-  AUTH_SESSION_STORAGE_KEY,
-  AUTH_USERS_STORAGE_KEY,
-  loadStoredSession,
-  loadStoredUsers,
   type AppUser,
   type AuthSession,
   type UserRole,
 } from './types/auth';
 
-const LEGACY_STORAGE_KEY = 'patsanstha_tally_june_2025_v3';
-const MONTHS_STORAGE_KEY = 'patsanstha_tally_12months_v1';
-const ACTIVE_MONTH_STORAGE_KEY = 'patsanstha_tally_active_month_v1';
-const ACTIVE_YEAR_STORAGE_KEY = 'patsanstha_tally_active_year_v1';
-const YEARS = [2024, 2025, 2026, 2027, 2028, 2029, 2030] as const;
-
-function getMonthsStorageKey(year: number): string {
-  return year === 2025
-    ? MONTHS_STORAGE_KEY
-    : `patsanstha_tally_12months_${year}_v1`;
-}
-
-function getInitialActiveYear(): number {
-  try {
-    const saved = Number(localStorage.getItem(ACTIVE_YEAR_STORAGE_KEY));
-    if (YEARS.includes(saved as (typeof YEARS)[number])) {
-      return saved;
-    }
-  } catch {
-    // ignore
-  }
-  return 2025;
-}
+const YEARS = TALLY_YEARS;
 
 type ActiveTab =
   | 'sheet'
   | 'kendras'
   | 'societies'
   | 'other_deductions'
-  | 'months';
+  | 'months'
+  | 'admin';
 
 interface StoredState {
   metadata: SheetMetadata;
@@ -112,267 +106,69 @@ function createEmptyState(monthId: MonthId = 'jun', year = 2025): StoredState {
   };
 }
 
-function createInitialMonthsMap(year = 2025): Record<MonthId, StoredState> {
+function createEmptyMonthsMap(year = 2025): Record<MonthId, StoredState> {
   const base = {} as Record<MonthId, StoredState>;
   for (const m of MONTHS) {
     base[m.id] = createEmptyState(m.id, year);
   }
-
-  try {
-    const savedMap = localStorage.getItem(getMonthsStorageKey(year));
-    if (savedMap) {
-      const parsed = JSON.parse(savedMap) as Partial<Record<MonthId, StoredState>>;
-      for (const m of MONTHS) {
-        const entry = parsed[m.id];
-        if (entry && Array.isArray(entry.rows)) {
-          base[m.id] = entry;
-        }
-      }
-      return base;
-    }
-
-    // Migrate legacy single-month June 2025 data seamlessly
-    if (year === 2025) {
-      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (legacy) {
-        const parsed = JSON.parse(legacy) as StoredState;
-        if (parsed && Array.isArray(parsed.rows)) {
-          base.jun = parsed;
-        }
-      }
-    }
-  } catch {
-    // ignore corrupted localStorage
-  }
-
   return base;
 }
 
-function getInitialActiveMonth(): MonthId {
-  try {
-    const saved = localStorage.getItem(ACTIVE_MONTH_STORAGE_KEY) as MonthId | null;
-    if (saved && MONTHS.some((m) => m.id === saved)) {
-      return saved;
-    }
-  } catch {
-    // ignore
-  }
-  return 'jun';
-}
-
-const SOCIETY_NAMES_STORAGE_KEY = 'patsanstha_society_names_v1';
-const EXTRA_SOCIETIES_STORAGE_KEY = 'patsanstha_extra_societies_v1';
-const HIDDEN_SOCIETIES_STORAGE_KEY = 'patsanstha_hidden_societies_v1';
 const EXTRA_SOCIETY_COLORS = ['#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#84cc16'];
 
 export function App() {
-  const [users, setUsers] = useState<AppUser[]>(() => loadStoredUsers());
-  const [session, setSession] = useState<AuthSession | null>(() =>
-    loadStoredSession()
-  );
+  const [users, setUsers] = useState<AppUser[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState<boolean>(isFirebaseConfigured);
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const sessionRef = useRef<AuthSession | null>(null);
   const [skipLoginSplash, setSkipLoginSplash] = useState(false);
-  const [societyNames, setSocietyNames] = useState<string[]>(() => {
-    const defaults = SOCIETIES.map((s) => s.name);
-    try {
-      const raw = localStorage.getItem(SOCIETY_NAMES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length === defaults.length) {
-          return parsed.map((val, idx) =>
-            typeof val === 'string' && val.trim() ? val : defaults[idx]
-          );
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return defaults;
-  });
 
-  const [extraSocieties, setExtraSocieties] = useState<SocietyDef[]>(() => {
-    try {
-      const raw = localStorage.getItem(EXTRA_SOCIETIES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return [];
-  });
+  const [societyNames, setSocietyNames] = useState<string[]>(() =>
+    getDefaultSocietyNames()
+  );
+  const [extraSocieties, setExtraSocieties] = useState<SocietyDef[]>([]);
+  const [hiddenSocieties, setHiddenSocieties] = useState<boolean[]>(() =>
+    getDefaultHiddenSocieties()
+  );
 
+  const [activeYear, setActiveYear] = useState<number>(2025);
+  const [activeMonth, setActiveMonth] = useState<MonthId>('jun');
+  const [monthsData, setMonthsData] = useState<Record<MonthId, StoredState>>(() =>
+    createEmptyMonthsMap(2025)
+  );
+  // Pure in-memory RAM caches (zero localStorage) to eliminate repeat Firestore reads
+  const yearCacheRef = useRef<Map<number, Record<MonthId, StoredState>>>(new Map());
+  const [loadedMonthKeys, setLoadedMonthKeys] = useState<Set<string>>(() => new Set());
+  const [yearSummaries, setYearSummaries] = useState<
+    Partial<Record<number, Partial<Record<MonthId, MonthSummaryStats>>>>
+  >({});
+  const [loadedSummaryYears, setLoadedSummaryYears] = useState<Set<number>>(
+    () => new Set()
+  );
+  const lastSavedSigRef = useRef<Map<string, string>>(new Map());
+  const hasAppliedInitialPrefsRef = useRef(false);
+  const prefSaveTimerRef = useRef<number | null>(null);
+  const hiddenSocietiesRef = useRef<boolean[]>(hiddenSocieties);
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        EXTRA_SOCIETIES_STORAGE_KEY,
-        JSON.stringify(extraSocieties)
-      );
-    } catch {
-      // ignore storage errors
-    }
-  }, [extraSocieties]);
-
-  const [hiddenSocieties, setHiddenSocieties] = useState<boolean[]>(() => {
-    const defaults = new Array(SOCIETIES.length).fill(false);
-    try {
-      const raw = localStorage.getItem(HIDDEN_SOCIETIES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length >= defaults.length) {
-          return parsed.map((val) => Boolean(val));
-        }
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return defaults;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        HIDDEN_SOCIETIES_STORAGE_KEY,
-        JSON.stringify(hiddenSocieties)
-      );
-    } catch {
-      // ignore storage errors
-    }
+    hiddenSocietiesRef.current = hiddenSocieties;
   }, [hiddenSocieties]);
 
-  const handleToggleHideSociety = (index: number) => {
-    setHiddenSocieties((prev) => {
-      const next = [...prev];
-      while (next.length <= index) next.push(false);
-      next[index] = !next[index];
-      const socName =
-        index < SOCIETIES.length
-          ? societyNames[index] || SOCIETIES[index]?.name
-          : extraSocieties[index - SOCIETIES.length]?.name || 'पतसंस्था';
-      showToast(
-        next[index]
-          ? `"${socName}" मुख्य स्क्रीनवरून लपवली!`
-          : `"${socName}" पुन्हा मुख्य स्क्रीनवर दाखवली!`
-      );
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        SOCIETY_NAMES_STORAGE_KEY,
-        JSON.stringify(societyNames)
-      );
-    } catch {
-      // ignore storage errors
-    }
-  }, [societyNames]);
-
-  const handleUpdateSocietyName = (index: number, name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (index < SOCIETIES.length) {
-      setSocietyNames((prev) =>
-        prev.map((curr, idx) => (idx === index ? trimmed : curr))
-      );
-    } else {
-      setExtraSocieties((prev) =>
-        prev.map((soc) =>
-          soc.index === index
-            ? { ...soc, name: trimmed, shortName: trimmed }
-            : soc
-        )
-      );
-    }
-    showToast('पतसंस्थेचे नाव अद्ययावत केले!');
-  };
-
-  const handleAddSociety = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setExtraSocieties((prev) => {
-      const nextIndex = SOCIETIES.length + prev.length;
-      const color = EXTRA_SOCIETY_COLORS[prev.length % EXTRA_SOCIETY_COLORS.length];
-      return [
-        ...prev,
-        {
-          id: `extra_${Date.now()}`,
-          index: nextIndex,
-          name: trimmed,
-          shortName: trimmed,
-          color,
-        },
-      ];
-    });
-    showToast(`"${trimmed}" पतसंस्था जोडली!`);
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(AUTH_USERS_STORAGE_KEY, JSON.stringify(users));
-    } catch {
-      // ignore storage errors
-    }
-  }, [users]);
-
-  useEffect(() => {
-    try {
-      if (session) {
-        localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
-      } else {
-        localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [session]);
-
-  const [activeYear, setActiveYear] = useState<number>(() =>
-    getInitialActiveYear()
+  const [syncStatus, setSyncStatus] = useState<'saved' | 'pending' | 'saving' | 'error'>(
+    'saved'
   );
-  const [monthsData, setMonthsData] = useState<Record<MonthId, StoredState>>(() =>
-    createInitialMonthsMap(getInitialActiveYear())
-  );
-  const [activeMonth, setActiveMonth] = useState<MonthId>(() =>
-    getInitialActiveMonth()
-  );
+  const dirtyTargetRef = useRef<{
+    year: number;
+    month: MonthId;
+    immediate: boolean;
+  } | null>(null);
+  const pendingSaveRef = useRef<{
+    timer: number;
+    year: number;
+    month: MonthId;
+    payload: StoredState;
+  } | null>(null);
+
   const dataState = monthsData[activeMonth];
-
-  const handleChangeYear = (nextYear: number) => {
-    if (nextYear === activeYear) return;
-    try {
-      localStorage.setItem(
-        getMonthsStorageKey(activeYear),
-        JSON.stringify(monthsData)
-      );
-      localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, String(nextYear));
-    } catch {
-      // ignore storage errors
-    }
-    hasLoadedCloudRef.current = false;
-    setMonthsData(createInitialMonthsMap(nextYear));
-    setActiveYear(nextYear);
-    setSelectedKendra('ALL');
-    setSearchQuery('');
-    showToast(`${toMarathiDigits(nextYear)} (${nextYear}) वर्ष निवडले!`);
-  };
-
-  const setDataState = (
-    updater: StoredState | ((prev: StoredState) => StoredState)
-  ) => {
-    setMonthsData((prevMap) => {
-      const current = prevMap[activeMonth];
-      const next =
-        typeof updater === 'function' ? updater(current) : updater;
-      return {
-        ...prevMap,
-        [activeMonth]: next,
-      };
-    });
-  };
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('sheet');
   const [searchQuery, setSearchQuery] = useState('');
@@ -380,7 +176,6 @@ export function App() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'matched' | 'mismatched'>('all');
 
   const [editingRow, setEditingRow] = useState<PatsansthaRow | null>(null);
-  const [isUserAccessOpen, setIsUserAccessOpen] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [pendingExcelUpload, setPendingExcelUpload] = useState<{
     file: File;
@@ -389,9 +184,216 @@ export function App() {
   const [societyMenuOpen, setSocietyMenuOpen] = useState(false);
   const societyMenuRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const hasLoadedCloudRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
+    setToast({ text, type });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.text === text ? null : prev));
+    }, 3500);
+  };
+
+  const updateSession = (next: AuthSession | null) => {
+    sessionRef.current = next;
+    setSession(next);
+  };
+
+  const commitSheetSaveToCloud = (
+    payload: StoredState,
+    month: MonthId,
+    year: number
+  ) => {
+    if (!isFirebaseConfigured) return;
+    const key = `${year}:${month}`;
+    const signature = JSON.stringify(payload);
+    if (lastSavedSigRef.current.get(key) === signature) {
+      setSyncStatus('saved');
+      return;
+    }
+
+    setSyncStatus('saving');
+    void saveTallySheetToCloud(payload, month, year, hiddenSocietiesRef.current)
+      .then(() => {
+        lastSavedSigRef.current.set(key, signature);
+        const summary = computeMonthSummary(payload, hiddenSocietiesRef.current);
+        setYearSummaries((prev) => ({
+          ...prev,
+          [year]: {
+            ...(prev[year] ?? {}),
+            [month]: summary,
+          },
+        }));
+        setSyncStatus((curr) => (curr === 'saving' ? 'saved' : curr));
+      })
+      .catch((err) => {
+        console.error('Firestore save failed:', err);
+        setSyncStatus('error');
+        showToast(
+          'Firestore मध्ये डेटा सेव्ह करताना त्रुटी आली. कृपया Firestore Rules तपासा.',
+          'error'
+        );
+      });
+  };
+
+  const flushPendingSave = () => {
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    window.clearTimeout(pending.timer);
+    pendingSaveRef.current = null;
+    commitSheetSaveToCloud(pending.payload, pending.month, pending.year);
+  };
+
+  const schedulePreferenceSave = (nextMonth: MonthId, nextYear: number) => {
+    if (!isFirebaseConfigured) return;
+    if (prefSaveTimerRef.current !== null) {
+      window.clearTimeout(prefSaveTimerRef.current);
+    }
+    prefSaveTimerRef.current = window.setTimeout(() => {
+      prefSaveTimerRef.current = null;
+      void saveAppPreferencesToCloud({
+        activeMonth: nextMonth,
+        activeYear: nextYear,
+      }).catch((err) => console.error('Firestore preference save failed:', err));
+    }, 3000);
+  };
+
+  const resetMemoryCaches = (year = 2025) => {
+    yearCacheRef.current.clear();
+    lastSavedSigRef.current.clear();
+    hasAppliedInitialPrefsRef.current = false;
+    setLoadedMonthKeys(new Set());
+    setYearSummaries({});
+    setLoadedSummaryYears(new Set());
+    setMonthsData(createEmptyMonthsMap(year));
+    setSyncStatus('saved');
+  };
+
+  const persistSocietySettings = (
+    nextNames: string[],
+    nextExtra: SocietyDef[],
+    nextHidden: boolean[]
+  ) => {
+    if (!isFirebaseConfigured) return;
+    void saveSocietySettingsToCloud({
+      societyNames: nextNames,
+      extraSocieties: nextExtra,
+      hiddenSocieties: nextHidden,
+    }).catch((err: unknown) => {
+      console.error('Firestore society settings save failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`Firebase मध्ये पतसंस्था सेटिंग्ज सेव्ह झाले नाहीत: ${msg}`, 'error');
+    });
+  };
+
+  const handleToggleHideSociety = (index: number) => {
+    const nextHidden = [...hiddenSocieties];
+    while (nextHidden.length <= index) nextHidden.push(false);
+    nextHidden[index] = !nextHidden[index];
+    setHiddenSocieties(nextHidden);
+    persistSocietySettings(societyNames, extraSocieties, nextHidden);
+    const socName =
+      index < SOCIETIES.length
+        ? societyNames[index] || SOCIETIES[index]?.name
+        : extraSocieties[index - SOCIETIES.length]?.name || 'पतसंस्था';
+    showToast(
+      nextHidden[index]
+        ? `"${socName}" मुख्य स्क्रीनवरून लपवली!`
+        : `"${socName}" पुन्हा मुख्य स्क्रीनवर दाखवली!`
+    );
+  };
+
+  const handleUpdateSocietyName = (index: number, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (index < SOCIETIES.length) {
+      const nextNames = societyNames.map((curr, idx) =>
+        idx === index ? trimmed : curr
+      );
+      setSocietyNames(nextNames);
+      persistSocietySettings(nextNames, extraSocieties, hiddenSocieties);
+    } else {
+      const nextExtra = extraSocieties.map((soc) =>
+        soc.index === index
+          ? { ...soc, name: trimmed, shortName: trimmed }
+          : soc
+      );
+      setExtraSocieties(nextExtra);
+      persistSocietySettings(societyNames, nextExtra, hiddenSocieties);
+    }
+    showToast('पतसंस्थेचे नाव Firebase मध्ये अद्ययावत केले!');
+  };
+
+  const handleAddSociety = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const nextIndex = SOCIETIES.length + extraSocieties.length;
+    const color =
+      EXTRA_SOCIETY_COLORS[extraSocieties.length % EXTRA_SOCIETY_COLORS.length];
+    const nextExtra: SocietyDef[] = [
+      ...extraSocieties,
+      {
+        id: `extra_${Date.now()}`,
+        index: nextIndex,
+        name: trimmed,
+        shortName: trimmed,
+        color,
+      },
+    ];
+    setExtraSocieties(nextExtra);
+    persistSocietySettings(societyNames, nextExtra, hiddenSocieties);
+    showToast(`"${trimmed}" पतसंस्था Firebase मध्ये जोडली!`);
+  };
+
+  const handleChangeMonth = (nextMonth: MonthId, switchToSheet = false) => {
+    flushPendingSave();
+    setActiveMonth(nextMonth);
+    setSelectedKendra('ALL');
+    setSearchQuery('');
+    if (switchToSheet) {
+      setActiveTab('sheet');
+    }
+    schedulePreferenceSave(nextMonth, activeYear);
+    const label = MONTHS.find((m) => m.id === nextMonth)?.nameMr ?? nextMonth;
+    showToast(
+      switchToSheet
+        ? `${label} महिन्याची शीट उघडली!`
+        : `${label} ${toMarathiDigits(activeYear)} महिना निवडला!`
+    );
+  };
+
+  const handleChangeYear = (nextYear: number) => {
+    if (nextYear === activeYear) return;
+    flushPendingSave();
+    yearCacheRef.current.set(activeYear, monthsData);
+    const cachedNextYear =
+      yearCacheRef.current.get(nextYear) ?? createEmptyMonthsMap(nextYear);
+    setMonthsData(cachedNextYear);
+    setActiveYear(nextYear);
+    setSelectedKendra('ALL');
+    setSearchQuery('');
+    schedulePreferenceSave(activeMonth, nextYear);
+    showToast(`${toMarathiDigits(nextYear)} (${nextYear}) वर्ष निवडले!`);
+  };
+
+  const setDataState = (
+    updater: StoredState | ((prev: StoredState) => StoredState),
+    immediate = false
+  ) => {
+    dirtyTargetRef.current = { year: activeYear, month: activeMonth, immediate };
+    setSyncStatus('pending');
+    setMonthsData((prevMap) => {
+      const current = prevMap[activeMonth];
+      const next =
+        typeof updater === 'function' ? updater(current) : updater;
+      const updatedMap = {
+        ...prevMap,
+        [activeMonth]: next,
+      };
+      yearCacheRef.current.set(activeYear, updatedMap);
+      return updatedMap;
+    });
+  };
 
   useEffect(() => {
     if (!societyMenuOpen) return;
@@ -408,46 +410,203 @@ export function App() {
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
-  return () => {
+    return () => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [societyMenuOpen]);
 
-  // Load initial data for all 12 months from Firestore for activeYear
+  // One-time legacy localStorage cleanup + one-shot users fetch for Login screen (no open listeners pre-login)
   useEffect(() => {
     if (!isFirebaseConfigured) return;
 
     let cancelled = false;
-    const yearToLoad = activeYear;
-    loadAllMonthsFromCloud(yearToLoad)
-      .then(async (cloudMap) => {
+
+    const initLoginUsers = async () => {
+      try {
+        await migrateAndClearLegacyLocalStorage();
+      } catch (err: unknown) {
+        console.error('Legacy localStorage migration failed:', err);
+      }
+
+      if (cancelled) return;
+
+      try {
+        const cloudUsers = await loadUsersFromCloud();
         if (cancelled) return;
-        const hasAnyCloud = Object.keys(cloudMap).length > 0;
-        if (hasAnyCloud) {
-          setMonthsData((prev) => {
-            const merged = { ...prev };
-            for (const m of MONTHS) {
-              if (cloudMap[m.id]) {
-                merged[m.id] = cloudMap[m.id]!;
-              }
-            }
-            return merged;
-          });
-        } else if (monthsData[activeMonth].rows.length > 0) {
-          await saveTallySheetToCloud(
-            monthsData[activeMonth],
-            activeMonth,
-            yearToLoad
-          );
+        setUsers(cloudUsers);
+        setIsLoadingUsers(false);
+      } catch (err: unknown) {
+        console.error('Firestore users load failed:', err);
+        if (cancelled) return;
+        setIsLoadingUsers(false);
+        const msg = err instanceof Error ? err.message : String(err);
+        setToast({
+          text: `Firebase युजर्स लोड त्रुटी: ${msg}`,
+          type: 'error',
+        });
+      }
+    };
+
+    void initLoginUsers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const loggedInUserId = session?.userId ?? null;
+  const activeUserRecord = session
+    ? users.find((u) => u.id === session.userId)
+    : undefined;
+  const effectiveRole = activeUserRecord?.role ?? session?.role ?? 'user';
+  const hasAdminPanelAccess = Boolean(
+    session &&
+      (effectiveRole === 'admin' ||
+        (activeUserRecord?.canAccessAdminPanel ?? session.canAccessAdminPanel))
+  );
+  const effectiveTab: ActiveTab =
+    activeTab === 'admin' && !hasAdminPanelAccess ? 'sheet' : activeTab;
+
+  // Authenticated-only unified settings listener (1 read for societies + preferences)
+  useEffect(() => {
+    if (!isFirebaseConfigured || !loggedInUserId) return;
+
+    let cancelled = false;
+    const unsubSocieties = subscribeSocietySettingsFromCloud(
+      (settings) => {
+        if (cancelled) return;
+        setSocietyNames(settings.societyNames);
+        setExtraSocieties(settings.extraSocieties);
+        setHiddenSocieties(settings.hiddenSocieties);
+
+        if (!hasAppliedInitialPrefsRef.current) {
+          hasAppliedInitialPrefsRef.current = true;
+          if (settings.activeYear) {
+            setActiveYear(settings.activeYear);
+          }
+          if (settings.activeMonth) {
+            setActiveMonth(settings.activeMonth);
+          }
         }
+      },
+      (err: unknown) => {
+        console.error('Firestore societies sync failed:', err);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      unsubSocieties();
+    };
+  }, [loggedInUserId]);
+
+  // Role-optimized user listener: Admins watch `appUsers`, regular Users watch ONLY their own 1 doc!
+  useEffect(() => {
+    if (!isFirebaseConfigured || !loggedInUserId) return;
+
+    let cancelled = false;
+
+    if (hasAdminPanelAccess) {
+      const unsubAll = subscribeUsersFromCloud(
+        (cloudUsers) => {
+          if (cancelled) return;
+          setUsers(cloudUsers);
+          const activeSession = sessionRef.current;
+          if (activeSession) {
+            const found = cloudUsers.find((u) => u.id === activeSession.userId);
+            if (!found || !found.active) {
+              resetMemoryCaches(activeYear);
+              setSkipLoginSplash(true);
+              updateSession(null);
+            }
+          }
+        },
+        (err: unknown) => {
+          console.error('Firestore users sync failed:', err);
+        }
+      );
+      return () => {
+        cancelled = true;
+        unsubAll();
+      };
+    }
+
+    const unsubSelf = subscribeSingleUserFromCloud(
+      loggedInUserId,
+      (cloudSelf) => {
         if (cancelled) return;
-        hasLoadedCloudRef.current = true;
+        if (!cloudSelf || !cloudSelf.active) {
+          resetMemoryCaches(activeYear);
+          setSkipLoginSplash(true);
+          updateSession(null);
+          return;
+        }
+        setUsers((prev) => {
+          const exists = prev.some((u) => u.id === cloudSelf.id);
+          return exists
+            ? prev.map((u) => (u.id === cloudSelf.id ? cloudSelf : u))
+            : [...prev, cloudSelf];
+        });
+      },
+      (err: unknown) => {
+        console.error('Firestore self user sync failed:', err);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      unsubSelf();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loggedInUserId, hasAdminPanelAccess]);
+
+  // Lazy per-month loader (1 read per visited month; 0 reads on revisit via RAM cache!)
+  const activeMonthKey = `${activeYear}:${activeMonth}`;
+  const isLoadingActiveMonth = Boolean(
+    isFirebaseConfigured && loggedInUserId && !loadedMonthKeys.has(activeMonthKey)
+  );
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !loggedInUserId) return;
+    if (loadedMonthKeys.has(activeMonthKey)) return;
+
+    let cancelled = false;
+    const yearToLoad = activeYear;
+    const monthToLoad = activeMonth;
+    const keyToLoad = activeMonthKey;
+
+    loadTallySheetFromCloud(monthToLoad, yearToLoad)
+      .then((cloudSheet) => {
+        if (cancelled) return;
+        const resolved = cloudSheet ?? createEmptyState(monthToLoad, yearToLoad);
+        lastSavedSigRef.current.set(keyToLoad, JSON.stringify(resolved));
+        setMonthsData((prev) => {
+          const nextMap = { ...prev, [monthToLoad]: resolved };
+          yearCacheRef.current.set(yearToLoad, nextMap);
+          return nextMap;
+        });
+        setYearSummaries((prev) => ({
+          ...prev,
+          [yearToLoad]: {
+            ...(prev[yearToLoad] ?? {}),
+            [monthToLoad]: computeMonthSummary(resolved, hiddenSocietiesRef.current),
+          },
+        }));
+        setLoadedMonthKeys((prev) => {
+          const next = new Set(prev);
+          next.add(keyToLoad);
+          return next;
+        });
       })
       .catch((err: unknown) => {
-        console.error('Firestore initial sync failed:', err);
+        console.error('Firestore month load failed:', err);
         if (cancelled) return;
-        hasLoadedCloudRef.current = true;
+        setLoadedMonthKeys((prev) => {
+          const next = new Set(prev);
+          next.add(keyToLoad);
+          return next;
+        });
         const msg = err instanceof Error ? err.message : String(err);
         setToast({
           text: `Firebase त्रुटी: ${msg}`,
@@ -455,50 +614,165 @@ export function App() {
         });
       });
 
-  return () => {
+    return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeYear]);
+  }, [loggedInUserId, activeYear, activeMonth, activeMonthKey, loadedMonthKeys]);
 
-  // Persist changes to localStorage and debounced to Firestore for activeMonth & activeYear
+  // Lightweight 12-month summary loader: 1 tiny 1 KB read when user opens `१२ महिने खर्च` tab!
+  const isLoadingYearSummary = Boolean(
+    isFirebaseConfigured &&
+      loggedInUserId &&
+      effectiveTab === 'months' &&
+      !loadedSummaryYears.has(activeYear)
+  );
+
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        getMonthsStorageKey(activeYear),
-        JSON.stringify(monthsData)
-      );
-      localStorage.setItem(ACTIVE_MONTH_STORAGE_KEY, activeMonth);
-      localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, String(activeYear));
-    } catch {
-      // ignore storage quota errors
+    if (!isFirebaseConfigured || !loggedInUserId || effectiveTab !== 'months') return;
+    if (loadedSummaryYears.has(activeYear)) return;
+
+    let cancelled = false;
+    const yearToLoad = activeYear;
+
+    const loadSummary = async () => {
+      try {
+        const cloudSummary = await loadYearSummaryFromCloud(yearToLoad);
+        if (cancelled) return;
+
+        if (cloudSummary && cloudSummary.isComplete) {
+          setYearSummaries((prev) => ({
+            ...prev,
+            [yearToLoad]: {
+              ...cloudSummary.months,
+              ...(prev[yearToLoad] ?? {}),
+            },
+          }));
+          setLoadedSummaryYears((prev) => {
+            const next = new Set(prev);
+            next.add(yearToLoad);
+            return next;
+          });
+          return;
+        }
+
+        // One-time backfill for a year that has legacy sheets but no complete summary doc yet
+        const allCloudMonths = await loadAllMonthsFromCloud(yearToLoad);
+        if (cancelled) return;
+
+        const computedMap: Partial<Record<MonthId, MonthSummaryStats>> = {};
+        const nextLoadedKeys: string[] = [];
+
+        setMonthsData((prev) => {
+          const base =
+            yearCacheRef.current.get(yearToLoad) ?? createEmptyMonthsMap(yearToLoad);
+          const merged = { ...base };
+          for (const m of MONTHS) {
+            const k = `${yearToLoad}:${m.id}`;
+            const sheet = allCloudMonths[m.id] ?? createEmptyState(m.id, yearToLoad);
+            merged[m.id] = sheet;
+            lastSavedSigRef.current.set(k, JSON.stringify(sheet));
+            computedMap[m.id] = computeMonthSummary(sheet, hiddenSocietiesRef.current);
+            nextLoadedKeys.push(k);
+          }
+          yearCacheRef.current.set(yearToLoad, merged);
+          return yearToLoad === activeYear ? merged : prev;
+        });
+
+        setLoadedMonthKeys((prev) => {
+          const next = new Set(prev);
+          for (const k of nextLoadedKeys) next.add(k);
+          return next;
+        });
+
+        setYearSummaries((prev) => ({
+          ...prev,
+          [yearToLoad]: computedMap,
+        }));
+        setLoadedSummaryYears((prev) => {
+          const next = new Set(prev);
+          next.add(yearToLoad);
+          return next;
+        });
+
+        void saveCompleteYearSummaryToCloud(yearToLoad, computedMap).catch((err) =>
+          console.error('Year summary backfill save failed:', err)
+        );
+      } catch (err: unknown) {
+        console.error('Firestore year summary load failed:', err);
+        if (cancelled) return;
+        setLoadedSummaryYears((prev) => {
+          const next = new Set(prev);
+          next.add(yearToLoad);
+          return next;
+        });
+      }
+    };
+
+    void loadSummary();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loggedInUserId, effectiveTab, activeYear, loadedSummaryYears]);
+
+  // Smart batched auto-save: 2.5s debounce for typing edits, immediate for Excel upload / Reset
+  useEffect(() => {
+    const dirty = dirtyTargetRef.current;
+    if (!dirty || !isFirebaseConfigured) return;
+    dirtyTargetRef.current = null;
+
+    if (pendingSaveRef.current) {
+      window.clearTimeout(pendingSaveRef.current.timer);
+      pendingSaveRef.current = null;
     }
 
-    if (!isFirebaseConfigured || !hasLoadedCloudRef.current) return;
-
-    const monthToSave = activeMonth;
-    const yearToSave = activeYear;
+    const monthToSave = dirty.month;
+    const yearToSave = dirty.year;
     const payloadToSave = monthsData[monthToSave];
+
+    if (dirty.immediate) {
+      commitSheetSaveToCloud(payloadToSave, monthToSave, yearToSave);
+      return;
+    }
+
     const timer = window.setTimeout(() => {
-      saveTallySheetToCloud(payloadToSave, monthToSave, yearToSave)
-        .catch((err) => {
-          console.error('Firestore save failed:', err);
-          setToast({
-            text: 'Firestore मध्ये डेटा सेव्ह करताना त्रुटी आली. कृपया Firestore Rules तपासा.',
-            type: 'error',
-          });
-        });
-    }, 600);
+      pendingSaveRef.current = null;
+      commitSheetSaveToCloud(payloadToSave, monthToSave, yearToSave);
+    }, 2500);
 
-  return () => window.clearTimeout(timer);
-  }, [monthsData, activeMonth, activeYear]);
+    pendingSaveRef.current = {
+      timer,
+      year: yearToSave,
+      month: monthToSave,
+      payload: payloadToSave,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monthsData]);
 
-  const showToast = (text: string, type: 'success' | 'error' = 'success') => {
-    setToast({ text, type });
-    window.setTimeout(() => {
-      setToast((prev) => (prev?.text === text ? null : prev));
-    }, 3500);
-  };
+  // Flush any pending unsaved sheet edit if user hides/closes tab (zero data loss with 2.5s debounce!)
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSave();
+      }
+    };
+    const handlePageHide = () => {
+      flushPendingSave();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+      if (pendingSaveRef.current) {
+        window.clearTimeout(pendingSaveRef.current.timer);
+      }
+      if (prefSaveTimerRef.current !== null) {
+        window.clearTimeout(prefSaveTimerRef.current);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Compute global KPIs from teacher rows
   const stats = useMemo(() => {
@@ -617,21 +891,11 @@ export function App() {
       Pick<PatsansthaRow, 'serialNo' | 'schoolOrKendra' | 'teacherName' | 'expectedTotal'>
     >
   ) => {
-    let updatedRow: PatsansthaRow | null = null;
     setDataState((prev) => ({
       ...prev,
       isModified: true,
-      rows: prev.rows.map((r) => {
-        if (r.id !== rowId) return r;
-        updatedRow = { ...r, ...patch };
-        return updatedRow;
-      }),
+      rows: prev.rows.map((r) => (r.id !== rowId ? r : { ...r, ...patch })),
     }));
-    if (updatedRow) {
-      void saveTeacherEntryToCloud(updatedRow).catch((err) => {
-        console.error('Firestore teacher entry sync failed:', err);
-      });
-    }
   };
 
   const handleAddBlankTeacherInKendra = (kendraName: string) => {
@@ -670,7 +934,6 @@ export function App() {
   };
 
   const handleUpdateCell = (rowId: string, societyIndex: number, value: number) => {
-    let updatedRow: PatsansthaRow | null = null;
     setDataState((prev) => ({
       ...prev,
       isModified: true,
@@ -681,15 +944,9 @@ export function App() {
           nextDeductions.push(0);
         }
         nextDeductions[societyIndex] = value;
-        updatedRow = { ...r, deductions: nextDeductions };
-        return updatedRow;
+        return { ...r, deductions: nextDeductions };
       }),
     }));
-    if (updatedRow) {
-      void saveTeacherEntryToCloud(updatedRow).catch((err) => {
-        console.error('Firestore teacher entry sync failed:', err);
-      });
-    }
   };
 
   const handleSaveRowModal = (
@@ -698,21 +955,18 @@ export function App() {
     expectedTotal: number,
     customDeductions: CustomDeductionItem[]
   ) => {
-    let updatedRow: PatsansthaRow | null = null;
-    setDataState((prev) => ({
-      ...prev,
-      isModified: true,
-      rows: prev.rows.map((r) => {
-        if (r.id !== rowId) return r;
-        updatedRow = { ...r, deductions, expectedTotal, customDeductions };
-        return updatedRow;
+    setDataState(
+      (prev) => ({
+        ...prev,
+        isModified: true,
+        rows: prev.rows.map((r) =>
+          r.id !== rowId
+            ? r
+            : { ...r, deductions, expectedTotal, customDeductions }
+        ),
       }),
-    }));
-    if (updatedRow) {
-      void saveTeacherEntryToCloud(updatedRow).catch((err) => {
-        console.error('Firestore teacher entry sync failed:', err);
-      });
-    }
+      true
+    );
     showToast('शिक्षकाची कपात रक्कम यशस्वीरित्या अद्ययावत केली!');
   };
 
@@ -738,29 +992,27 @@ export function App() {
       expectedTotal: payload.expectedTotal,
     };
 
-    setDataState((prev) => {
-      // Insert right before the break/total row for that kendra, or before TOTAL
-      const nextRows = [...prev.rows];
-      let insertIdx = nextRows.findIndex(
-        (r) => (r.kind === 'kendra_break' || r.kind === 'total') && r.kendra === payload.kendra
-      );
-      if (insertIdx === -1) {
-        insertIdx = nextRows.findIndex((r) => r.kind === 'total' || r.kind === 'subtotal');
-      }
-      if (insertIdx === -1) nextRows.push(newRow);
-      else nextRows.splice(insertIdx, 0, newRow);
+    setDataState(
+      (prev) => {
+        // Insert right before the break/total row for that kendra, or before TOTAL
+        const nextRows = [...prev.rows];
+        let insertIdx = nextRows.findIndex(
+          (r) => (r.kind === 'kendra_break' || r.kind === 'total') && r.kendra === payload.kendra
+        );
+        if (insertIdx === -1) {
+          insertIdx = nextRows.findIndex((r) => r.kind === 'total' || r.kind === 'subtotal');
+        }
+        if (insertIdx === -1) nextRows.push(newRow);
+        else nextRows.splice(insertIdx, 0, newRow);
 
-      return {
-        ...prev,
-        isModified: true,
-        rows: nextRows,
-      };
-    });
-    void saveTeacherEntryToCloud(newRow).catch((err: unknown) => {
-      console.error('Firestore new teacher sync failed:', err);
-      const msg = err instanceof Error ? err.message : String(err);
-      showToast(`Firebase मध्ये सेव्ह झाले नाही: ${msg}`, 'error');
-    });
+        return {
+          ...prev,
+          isModified: true,
+          rows: nextRows,
+        };
+      },
+      true
+    );
     showToast(`${payload.teacherName} यांची नोंद शीटमध्ये जोडली!`);
   };
 
@@ -768,16 +1020,14 @@ export function App() {
     if (!window.confirm(`${row.teacherName} यांची नोंद कायमची delete करायची का?`)) {
       return;
     }
-    setDataState((prev) => ({
-      ...prev,
-      isModified: true,
-      rows: prev.rows.filter((r) => r.id !== row.id),
-    }));
-    void deleteTeacherEntryFromCloud(row.id).catch((err: unknown) => {
-      console.error('Firestore teacher delete failed:', err);
-      const msg = err instanceof Error ? err.message : String(err);
-      showToast(`Firebase मधून delete झाले नाही: ${msg}`, 'error');
-    });
+    setDataState(
+      (prev) => ({
+        ...prev,
+        isModified: true,
+        rows: prev.rows.filter((r) => r.id !== row.id),
+      }),
+      true
+    );
     showToast(`${row.teacherName} यांची नोंद delete केली!`);
   };
 
@@ -805,12 +1055,15 @@ export function App() {
       const teacherCount = parsed.rows.filter((r) => r.kind === 'teacher').length;
 
       if (teacherCount > 0) {
-        setDataState((prev) => ({
-          ...prev,
-          metadata: parsed.metadata,
-          rows: parsed.rows,
-          isModified: true,
-        }));
+        setDataState(
+          (prev) => ({
+            ...prev,
+            metadata: parsed.metadata,
+            rows: parsed.rows,
+            isModified: true,
+          }),
+          true
+        );
         setSelectedKendra('ALL');
         setSearchQuery('');
         setStatusFilter('all');
@@ -836,23 +1089,29 @@ export function App() {
   }) => {
     const teacherCount = payload.rows.filter((r) => r.kind === 'teacher').length;
     if (payload.mode === 'replace') {
-      setDataState((prev) => ({
-        ...prev,
-        metadata: payload.metadata,
-        rows: payload.rows,
-        isModified: true,
-      }));
-    } else {
-      setDataState((prev) => {
-        const existingWithoutSubtotal = prev.rows.filter(
-          (r) => r.kind !== 'subtotal'
-        );
-        return {
+      setDataState(
+        (prev) => ({
           ...prev,
-          rows: [...existingWithoutSubtotal, ...payload.rows],
+          metadata: payload.metadata,
+          rows: payload.rows,
           isModified: true,
-        };
-      });
+        }),
+        true
+      );
+    } else {
+      setDataState(
+        (prev) => {
+          const existingWithoutSubtotal = prev.rows.filter(
+            (r) => r.kind !== 'subtotal'
+          );
+          return {
+            ...prev,
+            rows: [...existingWithoutSubtotal, ...payload.rows],
+            isModified: true,
+          };
+        },
+        true
+      );
     }
     setSelectedKendra('ALL');
     setSearchQuery('');
@@ -866,105 +1125,202 @@ export function App() {
     const currentUser = users.find((u) => u.id === session.userId);
     const currentRole = currentUser?.role ?? session.role;
     if (currentRole !== 'admin') return;
-    setDataState(createEmptyState(activeMonth));
+    const emptyState = createEmptyState(activeMonth, activeYear);
+    setDataState(emptyState, true);
     setSelectedKendra('ALL');
     setSearchQuery('');
     setStatusFilter('all');
     setIsResetConfirmOpen(false);
-    showToast('या महिन्याचा डेटा साफ केला आहे.');
+    showToast('या महिन्याचा डेटा Firebase मधून साफ केला आहे.');
   };
 
-  const handleAddUser = (newUser: Omit<AppUser, 'id' | 'createdAt'>) => {
+  const handleAddUser = async (
+    newUser: Omit<AppUser, 'id' | 'createdAt'>,
+    fromPublicRegister = false
+  ): Promise<boolean> => {
     const hasAdmin = users.some((u) => u.role === 'admin');
-    if (newUser.role === 'admin' && hasAdmin) {
-      showToast('अ‍ॅडमिन खाते आधीच नोंदणीकृत आहे. फक्त एकच अ‍ॅडमिन असू शकतो.', 'error');
-      return;
+    if (fromPublicRegister && newUser.role === 'admin' && hasAdmin) {
+      showToast('अ‍ॅडमिन खाते आधीच नोंदणीकृत आहे. नवीन अ‍ॅडमिन फक्त अ‍ॅडमिन पॅनेलमधून जोडता येतो.', 'error');
+      return false;
     }
     const created: AppUser = {
       ...newUser,
       id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString().slice(0, 10),
     };
-    setUsers((prev) => [...prev, created]);
-    showToast(`"${created.displayName}" खाते तयार केले!`);
+    try {
+      await saveUserToCloud(created);
+      if (!sessionRef.current) {
+        const hashedCreated: AppUser = {
+          ...created,
+          password: hashPassword(created.password),
+        };
+        setUsers((prev) => [...prev, hashedCreated]);
+      }
+      showToast(`"${created.displayName}" खाते Firebase मध्ये तयार केले!`);
+      return true;
+    } catch (err: unknown) {
+      console.error('Firestore create user failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`Firebase मध्ये खाते तयार झाले नाही: ${msg}`, 'error');
+      return false;
+    }
   };
 
-  const handleUpdateUserPassword = (userId: string, newPassword: string) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, password: newPassword } : u))
-    );
-    showToast('पासवर्ड यशस्वीरित्या बदलला!');
+  const handleUpdateUserPassword = async (
+    userId: string,
+    newPassword: string
+  ): Promise<boolean> => {
+    try {
+      await updateUserInCloud(userId, { password: newPassword });
+      if (!sessionRef.current) {
+        const hashed = hashPassword(newPassword);
+        setUsers((prev) =>
+          prev.map((u) => (u.id === userId ? { ...u, password: hashed } : u))
+        );
+      }
+      showToast('पासवर्ड Firebase मध्ये यशस्वीरित्या बदलला!');
+      return true;
+    } catch (err: unknown) {
+      console.error('Firestore password update failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`पासवर्ड अपडेट करताना त्रुटी: ${msg}`, 'error');
+      return false;
+    }
   };
 
-  const handleSetUserActive = (userId: string, active: boolean) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, active } : u))
-    );
-    showToast(
-      active
-        ? 'युजर प्रवेश परवानगी True (सक्रिय) केली!'
-        : 'युजर प्रवेश परवानगी False (बंद) केली!'
-    );
-  };
-
-  const handleSetUserCanEditAll = (userId: string, canEditAll: boolean) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, canEditAll } : u))
-    );
-    showToast(
-      canEditAll
-        ? 'युजरला पूर्ण बदल अधिकार (True) दिले!'
-        : 'युजरला फक्त रक्कम बदलण्याचा अधिकार (False) ठेवला!'
-    );
-  };
-
-  const handleChangeUserRole = (userId: string, role: UserRole) => {
+  const handleSetUserActive = async (userId: string, active: boolean) => {
+    const target = users.find((u) => u.id === userId);
+    const activeAdmins = users.filter((u) => u.role === 'admin' && u.active);
     if (
-      role === 'admin' &&
-      users.some((u) => u.role === 'admin' && u.id !== userId)
+      !active &&
+      target?.role === 'admin' &&
+      activeAdmins.length <= 1
     ) {
-      showToast('अ‍ॅडमिन खाते आधीच अस्तित्वात आहे. फक्त एकच अ‍ॅडमिन असू शकतो.', 'error');
+      showToast('किमान एक सक्रिय अ‍ॅडमिन खाते आवश्यक आहे.', 'error');
       return;
     }
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, role } : u))
-    );
-    showToast('युजरचा प्रकार (Role) अद्ययावत केला!');
-  };
-
-  const handleDeleteUser = (userId: string) => {
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-    showToast('युजर खाते हटवले!');
-  };
-
-  // Auto-logout if the currently logged-in user's access was revoked
-  useEffect(() => {
-    if (!session) return;
-    const found = users.find((u) => u.id === session.userId);
-    if (found && !found.active) {
-      setSkipLoginSplash(true);
-      setSession(null);
+    try {
+      await updateUserInCloud(userId, { active });
+      showToast(
+        active
+          ? 'युजर प्रवेश परवानगी True (सक्रिय) केली!'
+          : 'युजर प्रवेश परवानगी False (बंद) केली!'
+      );
+    } catch (err: unknown) {
+      console.error('Firestore active toggle failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`प्रवेश बदलताना त्रुटी: ${msg}`, 'error');
     }
-  }, [users, session]);
+  };
+
+  const handleSetUserCanEditAll = async (userId: string, canEditAll: boolean) => {
+    try {
+      await updateUserInCloud(userId, { canEditAll });
+      showToast(
+        canEditAll
+          ? 'युजरला पूर्ण बदल अधिकार (True) दिले!'
+          : 'युजरला फक्त रक्कम बदलण्याचा अधिकार (False) ठेवला!'
+      );
+    } catch (err: unknown) {
+      console.error('Firestore canEditAll toggle failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`अधिकार बदलताना त्रुटी: ${msg}`, 'error');
+    }
+  };
+
+  const handleSetUserCanAccessAdminPanel = async (
+    userId: string,
+    canAccessAdminPanel: boolean
+  ) => {
+    try {
+      await updateUserInCloud(userId, { canAccessAdminPanel });
+      showToast(
+        canAccessAdminPanel
+          ? 'युजरला अ‍ॅडमिन पॅनेलचा प्रवेश (True) दिला!'
+          : 'युजरचा अ‍ॅडमिन पॅनेल प्रवेश (False) बंद केला!'
+      );
+    } catch (err: unknown) {
+      console.error('Firestore admin panel access toggle failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`अ‍ॅडमिन पॅनेल प्रवेश बदलताना त्रुटी: ${msg}`, 'error');
+    }
+  };
+
+  const handleChangeUserRole = async (userId: string, role: UserRole) => {
+    const target = users.find((u) => u.id === userId);
+    const activeAdmins = users.filter((u) => u.role === 'admin' && u.active);
+    if (
+      role === 'user' &&
+      target?.role === 'admin' &&
+      activeAdmins.length <= 1
+    ) {
+      showToast('किमान एक सक्रिय अ‍ॅडमिन खाते आवश्यक आहे.', 'error');
+      return;
+    }
+    try {
+      await updateUserInCloud(userId, { role });
+      showToast('युजरचा प्रकार (Role) Firebase मध्ये अद्ययावत केला!');
+    } catch (err: unknown) {
+      console.error('Firestore role update failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`प्रकार बदलताना त्रुटी: ${msg}`, 'error');
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    const target = users.find((u) => u.id === userId);
+    const activeAdmins = users.filter((u) => u.role === 'admin' && u.active);
+    if (target?.role === 'admin' && activeAdmins.length <= 1) {
+      showToast('शेवटचे सक्रिय अ‍ॅडमिन खाते हटवता येत नाही.', 'error');
+      return;
+    }
+    try {
+      await deleteUserFromCloud(userId);
+      showToast('युजर खाते Firebase मधून हटवले!');
+    } catch (err: unknown) {
+      console.error('Firestore delete user failed:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`खाते हटवताना त्रुटी: ${msg}`, 'error');
+    }
+  };
+
+  const loadedMonthIdsForYear = useMemo(() => {
+    const set = new Set<MonthId>();
+    const prefix = `${activeYear}:`;
+    loadedMonthKeys.forEach((k) => {
+      if (k.startsWith(prefix)) {
+        set.add(k.slice(prefix.length) as MonthId);
+      }
+    });
+    return set;
+  }, [loadedMonthKeys, activeYear]);
 
   if (!session) {
-  return (
+    return (
       <LoginScreen
         users={users}
+        isLoadingUsers={isLoadingUsers}
+        isFirebaseConfigured={isFirebaseConfigured}
         skipSplash={skipLoginSplash}
         onLogin={(nextSession) => {
-          setSession(nextSession);
-          setActiveTab('sheet');
+          updateSession(nextSession);
+          const canOpenAdmin =
+            nextSession.role === 'admin' || Boolean(nextSession.canAccessAdminPanel);
+          setActiveTab(
+            nextSession.loginPortal === 'admin' && canOpenAdmin ? 'admin' : 'sheet'
+          );
           showToast(`स्वागत आहे, ${nextSession.displayName}!`);
+          void recordUserLoginInCloud(nextSession.userId).catch((err) => {
+            console.error('Firestore lastLoginAt update failed:', err);
+          });
         }}
-        onRegister={handleAddUser}
+        onRegister={(newUser) => handleAddUser(newUser, true)}
         onResetPassword={handleUpdateUserPassword}
       />
     );
   }
 
-  const activeUserRecord = users.find((u) => u.id === session.userId);
-  const effectiveRole = activeUserRecord?.role ?? session.role;
   const canFullEdit =
     effectiveRole === 'admin' || Boolean(activeUserRecord?.canEditAll);
 
@@ -1063,15 +1419,19 @@ export function App() {
                 </button>
               )}
 
-              {effectiveRole === 'admin' && (
+              {hasAdminPanelAccess && (
                 <button
                   type="button"
-                  onClick={() => setIsUserAccessOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/35 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="एकूण युजर्स पहा व परवानगी (Access) व्यवस्थापित करा"
+                  onClick={() => setActiveTab('admin')}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    effectiveTab === 'admin'
+                      ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-sm'
+                      : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/35'
+                  }`}
+                  title="अ‍ॅडमिन पॅनेल उघडा (युजर व अ‍ॅडमिन प्रवेश व्यवस्थापित करा)"
                 >
                   <Users className="w-3.5 h-3.5" />
-                  <span>युजर्स ({users.length})</span>
+                  <span>अ‍ॅडमिन पॅनेल ({users.length})</span>
                   {users.some((u) => !u.active) && (
                     <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white tabular-nums">
                       {users.filter((u) => !u.active).length} बंद
@@ -1103,15 +1463,74 @@ export function App() {
                 </span>
               </span>
 
+              {/* Live Firebase Save Status Pill */}
+              {isFirebaseConfigured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (syncStatus === 'pending') {
+                      flushPendingSave();
+                    } else if (syncStatus === 'error') {
+                      commitSheetSaveToCloud(dataState, activeMonth, activeYear);
+                    }
+                  }}
+                  title={
+                    syncStatus === 'saved'
+                      ? 'सर्व बदल Firebase मध्ये सुरक्षित सेव्ह आहेत'
+                      : syncStatus === 'pending'
+                        ? 'लगेच Firebase मध्ये सेव्ह करण्यासाठी क्लिक करा'
+                        : syncStatus === 'saving'
+                          ? 'Firebase मध्ये सेव्ह होत आहे...'
+                          : 'पुन्हा सेव्ह करण्यासाठी क्लिक करा'
+                  }
+                  className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors ${
+                    syncStatus === 'saved'
+                      ? 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30 cursor-default'
+                      : syncStatus === 'pending'
+                        ? 'bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border-amber-400/40 cursor-pointer'
+                        : syncStatus === 'saving'
+                          ? 'bg-sky-500/20 text-sky-200 border-sky-400/35 cursor-wait'
+                          : 'bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border-rose-400/45 cursor-pointer'
+                  }`}
+                >
+                  {syncStatus === 'saved' ? (
+                    <>
+                      <CloudCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                      <span>सेव्ह ✓</span>
+                    </>
+                  ) : syncStatus === 'pending' ? (
+                    <>
+                      <CloudUpload className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span>सेव्ह करा</span>
+                    </>
+                  ) : syncStatus === 'saving' ? (
+                    <>
+                      <CloudUpload className="w-3.5 h-3.5 text-sky-300 animate-pulse shrink-0" />
+                      <span>सेव्ह होत आहे...</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-300 shrink-0" />
+                      <span>पुन्हा सेव्ह करा</span>
+                    </>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
-                  if (auth) {
-                    void signOut(auth).catch(() => {});
-                  }
+                  flushPendingSave();
+                  const needsUsersRefresh = !hasAdminPanelAccess;
+                  resetMemoryCaches(activeYear);
                   setSkipLoginSplash(true);
-                  setSession(null);
+                  updateSession(null);
                   setActiveTab('sheet');
+                  if (needsUsersRefresh && isFirebaseConfigured) {
+                    void loadUsersFromCloud()
+                      .then((cloudUsers) => setUsers(cloudUsers))
+                      .catch(() => {});
+                  }
                 }}
                 className="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-rose-500/25 text-slate-200 hover:text-white border border-slate-600/60 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="लॉगआउट करा"
@@ -1159,7 +1578,7 @@ export function App() {
                 setSocietyMenuOpen(false);
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'sheet'
+                effectiveTab === 'sheet'
                   ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
                   : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
@@ -1174,7 +1593,7 @@ export function App() {
                 setSocietyMenuOpen(false);
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'kendras'
+                effectiveTab === 'kendras'
                   ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
                   : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
@@ -1185,7 +1604,7 @@ export function App() {
             <div className="relative w-full lg:w-auto" ref={societyMenuRef}>
               <div
                 className={`flex w-full lg:w-auto items-center rounded-xl transition-all ${
-                  activeTab === 'societies' || activeTab === 'other_deductions'
+                  effectiveTab === 'societies' || effectiveTab === 'other_deductions'
                     ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
                     : 'text-slate-600 hover:bg-indigo-50/70'
                 }`}
@@ -1197,14 +1616,14 @@ export function App() {
                     setSocietyMenuOpen(false);
                   }}
                   className={`flex-1 lg:flex-initial justify-center text-center pl-3 sm:pl-3.5 pr-2 sm:pr-2.5 py-2 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer rounded-l-xl whitespace-nowrap ${
-                    activeTab === 'societies' || activeTab === 'other_deductions'
+                    effectiveTab === 'societies' || effectiveTab === 'other_deductions'
                       ? 'text-white'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <Landmark className="w-4 h-4 shrink-0" />
                   <span>
-                    {activeTab === 'other_deductions'
+                    {effectiveTab === 'other_deductions'
                       ? `पतसंस्थानिहाय सारांश (${societyCountMr}) • इतर कपात`
                       : `पतसंस्थानिहाय सारांश (${societyCountMr})`}
                   </span>
@@ -1216,7 +1635,7 @@ export function App() {
                   aria-haspopup="menu"
                   title="इतर कपात पर्याय उघडा"
                   className={`px-2 py-2 border-l cursor-pointer rounded-r-xl transition-colors ${
-                    activeTab === 'societies' || activeTab === 'other_deductions'
+                    effectiveTab === 'societies' || effectiveTab === 'other_deductions'
                       ? 'border-white/20 text-white hover:bg-[#dde6f2]/10'
                       : 'border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-200/60'
                   }`}
@@ -1242,7 +1661,7 @@ export function App() {
                       setSocietyMenuOpen(false);
                     }}
                     className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      activeTab === 'societies'
+                      effectiveTab === 'societies'
                         ? 'bg-blue-50 text-blue-900'
                         : 'text-slate-700 hover:bg-slate-50'
                     }`}
@@ -1250,7 +1669,7 @@ export function App() {
                     <div className="flex items-center gap-2.5">
                       <div
                         className={`p-1.5 rounded-lg ${
-                          activeTab === 'societies'
+                          effectiveTab === 'societies'
                             ? 'bg-blue-600 text-white'
                             : 'bg-slate-100 text-slate-600'
                         }`}
@@ -1264,7 +1683,7 @@ export function App() {
                         </p>
                       </div>
                     </div>
-                    {activeTab === 'societies' && (
+                    {effectiveTab === 'societies' && (
                       <Check className="w-4 h-4 text-blue-600 shrink-0" />
                     )}
                   </button>
@@ -1277,7 +1696,7 @@ export function App() {
                       setSocietyMenuOpen(false);
                     }}
                     className={`mt-1 w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                      activeTab === 'other_deductions'
+                      effectiveTab === 'other_deductions'
                         ? 'bg-blue-50 text-blue-900'
                         : 'text-slate-700 hover:bg-slate-50'
                     }`}
@@ -1285,7 +1704,7 @@ export function App() {
                     <div className="flex items-center gap-2.5">
                       <div
                         className={`p-1.5 rounded-lg ${
-                          activeTab === 'other_deductions'
+                          effectiveTab === 'other_deductions'
                             ? 'bg-blue-600 text-white'
                             : 'bg-slate-100 text-slate-600'
                         }`}
@@ -1304,7 +1723,7 @@ export function App() {
                         </p>
                       </div>
                     </div>
-                    {activeTab === 'other_deductions' && (
+                    {effectiveTab === 'other_deductions' && (
                       <Check className="w-4 h-4 text-blue-600 shrink-0" />
                     )}
                   </button>
@@ -1318,7 +1737,7 @@ export function App() {
                 setSocietyMenuOpen(false);
               }}
               className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'months'
+                effectiveTab === 'months'
                   ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-md shadow-indigo-600/25'
                   : 'text-slate-600 hover:text-indigo-700 hover:bg-indigo-50/70'
               }`}
@@ -1326,6 +1745,23 @@ export function App() {
               <CalendarDays className="w-4 h-4 shrink-0" />
               १२ महिने खर्च
             </button>
+            {hasAdminPanelAccess && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('admin');
+                  setSocietyMenuOpen(false);
+                }}
+                className={`w-full lg:w-auto justify-center text-center px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  effectiveTab === 'admin'
+                    ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-amber-300 shadow-md shadow-slate-900/25'
+                    : 'text-slate-700 hover:text-indigo-900 hover:bg-amber-50/80'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                अ‍ॅडमिन पॅनेल ({users.length})
+              </button>
+            )}
           </div>
 
           {/* Month & Year Switcher */}
@@ -1338,12 +1774,7 @@ export function App() {
                 aria-label="महिना निवडा"
                 value={activeMonth}
                 onChange={(e) => {
-                  const nextMonth = e.target.value as MonthId;
-                  setActiveMonth(nextMonth);
-                  setSelectedKendra('ALL');
-                  setSearchQuery('');
-                  const label = MONTHS.find((m) => m.id === nextMonth)?.nameMr ?? nextMonth;
-                  showToast(`${label} ${toMarathiDigits(activeYear)} महिना निवडला!`);
+                  handleChangeMonth(e.target.value as MonthId, false);
                 }}
                 className="w-full sm:w-auto bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer"
               >
@@ -1376,7 +1807,33 @@ export function App() {
         </div>
 
         {/* Active View */}
-        {activeTab === 'sheet' && stats.totalTeachers === 0 && (
+        {effectiveTab === 'admin' && hasAdminPanelAccess && (
+          <AdminPanelView
+            session={session}
+            users={users}
+            onAddUser={(newUser) => handleAddUser(newUser, false)}
+            onSetActive={handleSetUserActive}
+            onSetCanEditAll={handleSetUserCanEditAll}
+            onSetCanAccessAdminPanel={handleSetUserCanAccessAdminPanel}
+            onChangeRole={handleChangeUserRole}
+            onUpdatePassword={handleUpdateUserPassword}
+            onDeleteUser={handleDeleteUser}
+            onNotify={(msg, type) => showToast(msg, type)}
+          />
+        )}
+
+        {effectiveTab === 'sheet' && isLoadingActiveMonth && stats.totalTeachers === 0 && (
+          <div className="animate-fade-slide-up bg-[#dde6f2] rounded-3xl border border-indigo-200/80 shadow-lg shadow-slate-900/5 p-10 text-center max-w-xl mx-auto">
+            <p className="text-base font-extrabold text-slate-900">
+              Firebase मधून डेटा लोड होत आहे...
+            </p>
+            <p className="mt-1.5 text-xs text-slate-600">
+              कृपया थांबा, {activeMonthName} {toMarathiDigits(activeYear)} ची पतसंस्था कपात शीट आणली जात आहे.
+            </p>
+          </div>
+        )}
+
+        {effectiveTab === 'sheet' && !isLoadingActiveMonth && stats.totalTeachers === 0 && (
           <div className="animate-fade-slide-up relative overflow-hidden bg-[#dde6f2] rounded-3xl border border-indigo-200/80 shadow-lg shadow-slate-900/5 p-8 sm:p-12 text-center max-w-2xl mx-auto">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 ring-4 ring-blue-50">
               <Upload className="w-8 h-8" />
@@ -1419,7 +1876,7 @@ export function App() {
           </div>
         )}
 
-        {activeTab === 'sheet' && stats.totalTeachers > 0 && (
+        {effectiveTab === 'sheet' && stats.totalTeachers > 0 && (
           <TallySheetTable
             rows={dataState.rows}
             societyNames={societyNames}
@@ -1445,7 +1902,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'kendras' && (
+        {effectiveTab === 'kendras' && (
           <KendraSummaryView
             rows={dataState.rows}
             societyNames={societyNames}
@@ -1460,7 +1917,7 @@ export function App() {
           />
         )}
 
-        {activeTab === 'societies' && (
+        {effectiveTab === 'societies' && (
           <SocietySummaryView
             rows={dataState.rows}
             societyNames={societyNames}
@@ -1481,26 +1938,25 @@ export function App() {
           />
         )}
 
-        {activeTab === 'months' && (
+        {effectiveTab === 'months' && (
           <MonthlySummaryView
             year={activeYear}
             years={YEARS}
             onChangeYear={handleChangeYear}
             activeMonth={activeMonth}
             monthsData={monthsData}
+            yearSummary={yearSummaries[activeYear]}
+            loadedMonthIds={loadedMonthIdsForYear}
+            hiddenSocieties={hiddenSocieties}
+            isLoadingSummary={isLoadingYearSummary}
             onSelectMonth={(monthId) => {
-              setActiveMonth(monthId);
-              setSelectedKendra('ALL');
-              setSearchQuery('');
-              setActiveTab('sheet');
-              const label = MONTHS.find((m) => m.id === monthId)?.nameMr ?? monthId;
-              showToast(`${label} महिन्याची शीट उघडली!`);
+              handleChangeMonth(monthId, true);
             }}
             onNotify={(msg) => showToast(msg)}
           />
         )}
 
-        {activeTab === 'other_deductions' && (
+        {effectiveTab === 'other_deductions' && (
           <OtherDeductionsTable
             rows={dataState.otherDeductions ?? []}
             societyNames={societyNames}
@@ -1566,22 +2022,6 @@ export function App() {
           onSaveExisting={handleSaveRowModal}
           onAddNew={handleAddNewTeacher}
           onDelete={handleDeleteTeacher}
-        />
-      )}
-
-      {/* Admin User Access Control Modal */}
-      {isUserAccessOpen && effectiveRole === 'admin' && (
-        <UserAccessModal
-          session={session}
-          users={users}
-          onClose={() => setIsUserAccessOpen(false)}
-          onAddUser={handleAddUser}
-          onSetActive={handleSetUserActive}
-          onSetCanEditAll={handleSetUserCanEditAll}
-          onChangeRole={handleChangeUserRole}
-          onUpdatePassword={handleUpdateUserPassword}
-          onDeleteUser={handleDeleteUser}
-          onNotify={(msg, type) => showToast(msg, type)}
         />
       )}
 

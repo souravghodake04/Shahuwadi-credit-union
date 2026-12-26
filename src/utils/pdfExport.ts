@@ -39,10 +39,8 @@ function buildPdfHtml(
         background: #ffffff;
         color: #111111;
         font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
-        line-height: 1.48;
-        font-size: 15px;
-        text-align: center;
-        -webkit-font-smoothing: antialiased;
+        line-height: 1.45;
+        font-size: 12.5px;
       }
       .page-wrap {
         width: 100%;
@@ -57,14 +55,14 @@ function buildPdfHtml(
       }
       .doc-header h1 {
         margin: 0;
-        font-size: 23px;
+        font-size: 22px;
         font-weight: 800;
         color: #000000;
         line-height: 1.28;
       }
       .doc-header .subtitle {
-        margin: 2px 0 0;
-        font-size: 15.5px;
+        margin: 5px 0 0;
+        font-size: 15px;
         font-weight: 700;
         color: #111111;
       }
@@ -73,35 +71,30 @@ function buildPdfHtml(
         align-items: center;
         justify-content: center;
         gap: 24px;
-        text-align: center;
-        font-size: 14.5px;
+        font-size: 13px;
         color: #111111;
         margin-bottom: 5px;
       }
       table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 15px;
-        text-align: center;
+        font-size: 12.5px;
       }
       th, td {
-        border: 1px solid #333333;
-        padding: 5px 10px 15px 10px;
-        line-height: 1.35;
-        vertical-align: middle !important;
-        text-align: center !important;
-        overflow-wrap: break-word;
-        word-break: normal;
+        border: 1px solid #222222;
+        padding: 3px 7px 14px 7px;
+        line-height: 1.25;
+        vertical-align: top;
+        text-align: left;
       }
       th {
         background: #ebebeb;
         color: #000000;
         font-weight: 800;
-        font-size: 15px;
-        padding: 5px 8px 13px 8px;
-        line-height: 1.35;
-        text-align: center !important;
-        border-bottom: 1.5px solid #111111;
+        font-size: 12.5px;
+        text-align: left;
+        white-space: nowrap;
+        border-bottom: 2px solid #111111;
       }
       th.center, td.center, th.right, td.right { text-align: center !important; }
       th *, td *, .doc-header *, .meta-bar * { text-align: center !important; }
@@ -116,8 +109,8 @@ function buildPdfHtml(
         background: #f2f2f2;
         color: #000000;
         font-weight: 800;
-        font-size: 15.5px;
-        border-top: 1.5px solid #111111;
+        font-size: 13.5px;
+        border-top: 2px solid #111111;
       }
       .sign-footer {
         margin-top: 22px;
@@ -149,6 +142,9 @@ function buildPdfHtml(
 
 function showPdfPreviewModal(defaultName: string, pdfBlob: Blob) {
   const blobUrl = URL.createObjectURL(pdfBlob);
+  const sizeKb = Math.max(1, Math.round(pdfBlob.size / 1024));
+  const sizeLabel =
+    sizeKb >= 1024 ? `${(sizeKb / 1024).toFixed(2)} MB` : `${sizeKb} KB`;
 
   document.getElementById('pdf-preview-modal-root')?.remove();
 
@@ -168,7 +164,7 @@ function showPdfPreviewModal(defaultName: string, pdfBlob: Blob) {
   const titleWrap = document.createElement('div');
   titleWrap.style.cssText = 'min-width:0;';
   titleWrap.innerHTML = `
-    <div style="font-size:11px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.04em;">PDF प्रिव्ह्यू (Preview)</div>
+    <div style="font-size:11px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.04em;">PDF प्रिव्ह्यू (Preview) • ${escapeHtml(sizeLabel)}</div>
     <div style="font-size:16px;font-weight:800;color:#ffffff;margin-top:2px;">${escapeHtml(defaultName)}.pdf</div>
   `;
 
@@ -239,6 +235,29 @@ function showPdfPreviewModal(defaultName: string, pdfBlob: Blob) {
   document.body.appendChild(overlay);
 }
 
+/**
+ * Converts a rendered canvas to a crisp grayscale JPEG data URL so black-and-white
+ * text PDFs stay in KB without subpixel color fringes.
+ */
+function canvasToCompactGrayscaleJpeg(
+  canvas: HTMLCanvasElement,
+  quality = 0.68
+): string {
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      data[i] = gray;
+      data[i + 1] = gray;
+      data[i + 2] = gray;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
 async function downloadHtmlAsPdf(
   title: string,
   bodyHtml: string,
@@ -306,14 +325,14 @@ async function downloadHtmlAsPdf(
       orientation,
       unit: 'mm',
       format: 'a4',
+      compress: true,
     });
 
     const pageW = orientation === 'landscape' ? 297 : 210;
     const pageH = orientation === 'landscape' ? 210 : 297;
-    const marginLeft = 9; // Left margin for hole-punching / filing (reduced by 50%)
-    const marginRight = 5;
-    const marginY = 5;
-    const contentWidth = pageW - marginLeft - marginRight;
+    const marginX = 10;
+    const marginY = 8;
+    const contentWidth = pageW - marginX * 2;
     const usableHeight = pageH - marginY * 2;
     const maxPageDomHeight = (usableHeight / contentWidth) * pageWidthPx;
 
@@ -334,26 +353,26 @@ async function downloadHtmlAsPdf(
     // If everything fits on a single page or there's no multi-row table, render as a single page
     if (target.scrollHeight <= maxPageDomHeight || !table || !tbody || bodyRows.length === 0) {
       const canvas = await html2canvas(target, {
-        scale: 2,
+        scale: 1.1,
         backgroundColor: '#ffffff',
         useCORS: true,
         width: pageWidthPx,
         windowWidth: pageWidthPx,
       });
 
-      const imgData = canvas.toDataURL('image/png');
+      const imgData = canvasToCompactGrayscaleJpeg(canvas, 0.55);
       const imgHeight = (canvas.height * contentWidth) / canvas.width;
 
       let heightLeft = imgHeight;
       let positionY = marginY;
 
-      pdf.addImage(imgData, 'PNG', marginLeft, positionY, contentWidth, imgHeight);
+      pdf.addImage(imgData, 'JPEG', marginX, positionY, contentWidth, imgHeight, undefined, 'SLOW');
       heightLeft -= usableHeight;
 
       while (heightLeft > 0) {
         positionY -= usableHeight;
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', marginLeft, positionY, contentWidth, imgHeight);
+        pdf.addImage(imgData, 'JPEG', marginX, positionY, contentWidth, imgHeight, undefined, 'SLOW');
         heightLeft -= usableHeight;
       }
     } else {
@@ -449,20 +468,20 @@ async function downloadHtmlAsPdf(
         doc.body.appendChild(pageContainer);
 
         const canvas = await html2canvas(pageContainer, {
-          scale: 2,
+          scale: 1.1,
           backgroundColor: '#ffffff',
           useCORS: true,
           width: pageWidthPx,
           windowWidth: pageWidthPx,
         });
 
-        const imgData = canvas.toDataURL('image/png');
+        const imgData = canvasToCompactGrayscaleJpeg(canvas, 0.55);
         const imgHeight = Math.min(usableHeight, (canvas.height * contentWidth) / canvas.width);
 
         if (p > 0) {
           pdf.addPage();
         }
-        pdf.addImage(imgData, 'PNG', marginLeft, marginY, contentWidth, imgHeight);
+        pdf.addImage(imgData, 'JPEG', marginX, marginY, contentWidth, imgHeight, undefined, 'SLOW');
       }
     }
 
@@ -552,8 +571,8 @@ export function exportAllSocietiesTotalsPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="3">एकूण रक्कम (${escapeHtml(formatMarathiAmountInWords(grandTotal))})</td>
-          <td class="center amount">${escapeHtml(formatINR(grandTotal))}</td>
+          <td colspan="3" class="center">एकूण रक्कम (${escapeHtml(formatMarathiAmountInWords(grandTotal))})</td>
+          <td class="right amount">${escapeHtml(formatINR(grandTotal))}</td>
         </tr>
       </tfoot>
     </table>
@@ -589,18 +608,18 @@ export function exportSingleSocietyTotalPdf(
           </td>
         </tr>`
       : teacherRows
-          .map(
-            (r, idx) => `
+        .map(
+          (r, idx) => `
         <tr>
-          <td class="center">${escapeHtml(r.serialNo || String(idx + 1))}</td>
+          <td class="center">${idx + 1}</td>
           <td>${escapeHtml(r.schoolOrKendra || '—')}</td>
           <td>${escapeHtml(r.teacherName || '—')}</td>
-          <td class="center amount">${escapeHtml(
+          <td class="right amount">${escapeHtml(
             formatINR(r.deductions[society.index] ?? 0)
           )}</td>
         </tr>`
-          )
-          .join('');
+        )
+        .join('');
 
   const bodyHtml = `
     <div class="doc-header">
@@ -614,10 +633,10 @@ export function exportSingleSocietyTotalPdf(
     <table>
       <thead>
         <tr>
-          <th class="center" style="width: 42px;">अ नं</th>
+          <th class="center" style="width: 1%; white-space: nowrap;">अ नं</th>
           <th>शाळेचे नाव</th>
           <th>शिक्षकाचे नाव</th>
-          <th class="center" style="width: 105px;">कपात रक्कम (₹)</th>
+          <th class="right" style="width: 1%; white-space: nowrap;">कपात रक्कम (₹)</th>
         </tr>
       </thead>
       <tbody>
@@ -625,8 +644,8 @@ export function exportSingleSocietyTotalPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="3">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
-          <td class="center amount">${escapeHtml(formatINR(totalAmount))}</td>
+          <td colspan="3" class="center">एकूण कपात रक्कम (${escapeHtml(formatMarathiAmountInWords(totalAmount))})</td>
+          <td class="right amount">${escapeHtml(formatINR(totalAmount))}</td>
         </tr>
       </tfoot>
     </table>
@@ -705,12 +724,12 @@ export function exportKendraMatrixPdf(
               )}</td>`
           )
           .join('')}
-        <td class="center amount" style="font-size: 13px; line-height: 1.35; font-weight: 700; padding: 5px 4px 11px 4px;">${escapeHtml(
-          formatNumberIN(k.enteredTotal)
-        )}</td>
-        <td class="center amount" style="font-size: 13px; line-height: 1.35; font-weight: 700; padding: 5px 4px 11px 4px;">${escapeHtml(
-          formatNumberIN(k.expectedTotal)
-        )}</td>
+        <td class="right amount" style="font-size: 11.5px; font-weight: 700; padding: 7px 6px;">${escapeHtml(
+            formatNumberIN(k.enteredTotal)
+          )}</td>
+        <td class="right amount" style="font-size: 11.5px; font-weight: 700; padding: 7px 6px;">${escapeHtml(
+            formatNumberIN(k.expectedTotal)
+          )}</td>
       </tr>`
     )
     .join('');
@@ -740,22 +759,22 @@ export function exportKendraMatrixPdf(
       </tbody>
       <tfoot>
         <tr>
-          <td colspan="2" class="center" style="font-size: 13.5px; line-height: 1.4; padding: 6px 4px;">एकूण बेरीज</td>
-          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${totalTeachers}</td>
+          <td colspan="2" class="center" style="font-size: 12px; padding: 8px 6px;">एकूण बेरीज</td>
+          <td class="center amount" style="font-size: 11.5px; padding: 8px 5px;">${totalTeachers}</td>
           ${societyGrand
-            .map(
-              (val) =>
-                `<td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
-                  formatNumberIN(val)
-                )}</td>`
-            )
-            .join('')}
-          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
-            formatNumberIN(totalEntered)
-          )}</td>
-          <td class="center amount" style="font-size: 13px; line-height: 1.4; padding: 6px 4px;">${escapeHtml(
-            formatNumberIN(totalExpected)
-          )}</td>
+      .map(
+        (val) =>
+          `<td class="right amount" style="font-size: 11.5px; padding: 8px 6px;">${escapeHtml(
+            formatNumberIN(val)
+          )}</td>`
+      )
+      .join('')}
+          <td class="right amount" style="font-size: 12px; padding: 8px 6px;">${escapeHtml(
+        formatNumberIN(totalEntered)
+      )}</td>
+          <td class="right amount" style="font-size: 12px; padding: 8px 6px;">${escapeHtml(
+        formatNumberIN(totalExpected)
+      )}</td>
         </tr>
       </tfoot>
     </table>

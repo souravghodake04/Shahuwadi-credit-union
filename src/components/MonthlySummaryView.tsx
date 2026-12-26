@@ -1,4 +1,4 @@
-﻿import { useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   CalendarDays,
   IndianRupee,
@@ -14,6 +14,7 @@ import {
   type OtherDeductionRow,
   type PatsansthaRow,
 } from '../types/patsanstha';
+import type { MonthSummaryStats } from '../services/tallyFirestore';
 import { sumDeductions } from '../utils/csvParser';
 import { formatINR, formatNumberIN, toMarathiDigits } from '../utils/formatters';
 
@@ -28,6 +29,10 @@ interface MonthlySummaryViewProps {
   onChangeYear?: (year: number) => void;
   activeMonth: MonthId;
   monthsData: Record<MonthId, MonthSheetSlice>;
+  yearSummary?: Partial<Record<MonthId, MonthSummaryStats>>;
+  loadedMonthIds?: ReadonlySet<MonthId>;
+  hiddenSocieties?: boolean[];
+  isLoadingSummary?: boolean;
   onSelectMonth: (monthId: MonthId) => void;
   onNotify?: (text: string) => void;
 }
@@ -36,11 +41,34 @@ export function MonthlySummaryView({
   year = 2025,
   activeMonth,
   monthsData,
+  yearSummary,
+  loadedMonthIds,
+  hiddenSocieties,
+  isLoadingSummary = false,
   onSelectMonth,
   onNotify,
 }: MonthlySummaryViewProps) {
   const monthStats = useMemo(() => {
     return MONTHS.map((m) => {
+      const isLoadedInMemory = loadedMonthIds ? loadedMonthIds.has(m.id) : true;
+      const summary = yearSummary?.[m.id];
+
+      if (!isLoadedInMemory && summary) {
+        const totalSpent = summary.mainEntered + summary.otherEntered;
+        const totalExpected = summary.mainExpected + summary.otherExpected;
+        const entryCount = summary.teacherCount + summary.otherCount;
+        return {
+          month: m,
+          entryCount,
+          teacherCount: summary.teacherCount,
+          otherCount: summary.otherCount,
+          mainEntered: summary.mainEntered,
+          otherEntered: summary.otherEntered,
+          totalSpent,
+          totalExpected,
+        };
+      }
+
       const slice = monthsData[m.id];
       const rows = slice?.rows ?? [];
       const otherRows = slice?.otherDeductions ?? [];
@@ -49,7 +77,7 @@ export function MonthlySummaryView({
       let mainEntered = 0;
       let mainExpected = 0;
       for (const r of teacherRows) {
-        mainEntered += sumDeductions(r.deductions, r.customDeductions);
+        mainEntered += sumDeductions(r.deductions, r.customDeductions, hiddenSocieties);
         mainExpected += r.expectedTotal;
       }
 
@@ -75,7 +103,7 @@ export function MonthlySummaryView({
         totalExpected,
       };
     });
-  }, [monthsData]);
+  }, [monthsData, yearSummary, loadedMonthIds, hiddenSocieties]);
 
   const annualTotals = useMemo(() => {
     return monthStats.reduce(
@@ -164,6 +192,11 @@ export function MonthlySummaryView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+            {isLoadingSummary && (
+              <span className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold">
+                सारांश लोड होत आहे...
+              </span>
+            )}
             <button
               type="button"
               onClick={handleExportCsv}
