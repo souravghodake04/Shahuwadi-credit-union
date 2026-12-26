@@ -50,30 +50,33 @@ function buildPdfHtml(
       .doc-header {
         text-align: center;
         border-bottom: 1.5px solid #111111;
-        padding-bottom: 4px;
-        margin-bottom: 5px;
+        padding: 4px 0 14px;
+        margin-bottom: 12px;
       }
       .doc-header h1 {
-        margin: 0;
-        font-size: 22px;
+        margin: 0 0 6px;
+        font-size: 21px;
         font-weight: 800;
         color: #000000;
-        line-height: 1.28;
+        line-height: 1.35;
       }
       .doc-header .subtitle {
-        margin: 5px 0 0;
-        font-size: 15px;
+        margin: 0;
+        font-size: 14.5px;
         font-weight: 700;
-        color: #111111;
+        color: #222222;
+        line-height: 1.4;
       }
       .meta-bar {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 24px;
+        gap: 28px;
         font-size: 13px;
+        line-height: 1.4;
         color: #111111;
-        margin-bottom: 5px;
+        padding: 2px 0 4px;
+        margin-bottom: 12px;
       }
       table {
         width: 100%;
@@ -82,9 +85,9 @@ function buildPdfHtml(
       }
       th, td {
         border: 1px solid #222222;
-        padding: 3px 7px 14px 7px;
-        line-height: 1.25;
-        vertical-align: top;
+        padding: 7px 8px 10px 8px;
+        line-height: 1.38;
+        vertical-align: middle;
         text-align: left;
       }
       th {
@@ -354,7 +357,7 @@ async function downloadHtmlAsPdf(
     // If everything fits on a single page or there's no multi-row table, render as a single page
     if (target.scrollHeight <= maxPageDomHeight || !table || !tbody || bodyRows.length === 0) {
       const canvas = await html2canvas(target, {
-        scale: 1.1,
+        scale: 2,
         backgroundColor: '#ffffff',
         useCORS: true,
         width: pageWidthPx,
@@ -469,7 +472,7 @@ async function downloadHtmlAsPdf(
         doc.body.appendChild(pageContainer);
 
         const canvas = await html2canvas(pageContainer, {
-          scale: 1.1,
+          scale: 2,
           backgroundColor: '#ffffff',
           useCORS: true,
           width: pageWidthPx,
@@ -706,7 +709,7 @@ export function exportKendraMatrixPdf(
   const societyHeaders = visibleSocieties
     .map(
       (s) =>
-        `<th class="center" style="font-size: 12.5px; line-height: 1.35; padding: 5px 4px 10px 4px;">${escapeHtml(s.shortName)}</th>`
+        `<th class="right" style="font-size: 12.5px; line-height: 1.38; padding: 6px 5px 8px 5px;">${escapeHtml(s.shortName)}</th>`
     )
     .join('');
 
