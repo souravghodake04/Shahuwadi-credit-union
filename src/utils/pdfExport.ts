@@ -638,8 +638,8 @@ export function exportSingleSocietyTotalPdf(
       <thead>
         <tr>
           <th class="center" style="width: 1%; white-space: nowrap;">अ नं</th>
-          <th>शाळेचे नाव</th>
-          <th>शिक्षकाचे नाव</th>
+          <th class="center">शाळेचे नाव</th>
+          <th class="center">शिक्षकाचे नाव</th>
           <th class="right" style="width: 1%; white-space: nowrap;">कपात रक्कम (₹)</th>
         </tr>
       </thead>
